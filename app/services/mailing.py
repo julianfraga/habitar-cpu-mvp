@@ -17,6 +17,7 @@ def send_email(
     *,
     attachments: list[tuple[str, bytes, str]] | None = None,
 ) -> bool:
+    print(settings.ENVIRONMENT)
     if settings.ENVIRONMENT == "development":
         print(
             f"[DEV EMAIL]\nTo: {to}\nSubject: {subject}\n"

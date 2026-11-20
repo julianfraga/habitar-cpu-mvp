@@ -13,7 +13,7 @@
 
 <section class="surface-card radius-card elevation-card p-6 mb-6">
   <h2 class="type-subheading weight-semibold mb-4">Buscar estudiantes</h2>
-  <form method="get" action="{{ url_for('crear_usuarios').path }}" class="flex flex-col sm:flex-row gap-3">
+  <form method="get" action="{{ url_for('crear_usuarios') }}" class="flex flex-col sm:flex-row gap-3">
     <label for="busqueda-usuarios" class="sr-only">Nombre, apellido o email</label>
     <input id="busqueda-usuarios" type="search" name="q" value="{{ busqueda }}" maxlength="120"
            placeholder="Nombre, apellido o email"

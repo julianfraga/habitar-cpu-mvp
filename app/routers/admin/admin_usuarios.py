@@ -164,3 +164,14 @@ def actualizar_creditos_requeridos(
         "carrera_id": estudiante.carrera_id,
         "creditos_requeridos": float(estudiante.estudiante.creditos_requeridos),
     }
+
+@router.post("/{estudiante_id}/reenviar_credenciales")
+def reenviar_credenciales(
+    estudiante_id: int,
+    payload: CreditosRequeridosUpdate,
+    _user: User = Depends(REQUIERE_ADMIN),
+    db: Session = Depends(get_db),
+):
+    estudiante = db.get(User, estudiante_id)
+    if estudiante is None or estudiante.rol != ROL_ESTUDIANTE or estudiante.estudiante is None:
+        raise HTTPException(status_code=404, detail="Estudiante no encontrado.")
