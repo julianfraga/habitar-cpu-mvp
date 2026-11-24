@@ -1,0 +1,262 @@
+.surface-page,
+.surface-page-hover:hover {
+  background-color: var(--app-color-slate-50);
+}
+
+.surface-card {
+  background-color: var(--app-color-white);
+}
+
+.surface-muted,
+.surface-muted-hover:hover {
+  background-color: var(--app-color-slate-100);
+}
+
+.surface-track {
+  background-color: var(--app-color-slate-200);
+}
+
+.surface-gray {
+  background-color: var(--app-color-gray-50);
+}
+
+.surface-gray-muted {
+  background-color: var(--app-color-gray-100);
+}
+
+.surface-brand-soft {
+  background-color: var(--app-color-indigo-100);
+}
+
+.surface-brand-faint {
+  background-color: var(--app-color-indigo-50);
+}
+
+.surface-brand-subtle {
+  background-color: var(--app-color-indigo-50-translucent);
+}
+
+.surface-page-translucent,
+.surface-page-translucent-hover:hover {
+  background-color: var(--app-color-slate-50-translucent);
+}
+
+.surface-brand {
+  background-color: var(--app-color-indigo-600);
+}
+
+.surface-brand-strong,
+.surface-brand-hover:hover {
+  background-color: var(--app-color-indigo-700);
+}
+
+.surface-dark,
+.surface-dark-hover:hover {
+  background-color: var(--app-color-slate-700);
+}
+
+.surface-dark-subtle-hover:hover {
+  background-color: var(--app-color-slate-600);
+}
+
+.surface-dark-strong,
+.surface-dark-strong-hover:hover {
+  background-color: var(--app-color-slate-800);
+}
+
+.surface-navigation {
+  background-color: var(--app-color-slate-900);
+}
+
+.surface-overlay {
+  background-color: var(--app-color-slate-900-overlay);
+}
+
+.surface-success-soft {
+  background-color: var(--app-color-emerald-50);
+}
+
+.surface-success {
+  background-color: var(--app-color-emerald-100);
+}
+
+.surface-success-strong {
+  background-color: var(--app-color-emerald-500);
+}
+
+.surface-warning {
+  background-color: var(--app-color-amber-100);
+}
+
+.surface-warning-strong {
+  background-color: var(--app-color-amber-400);
+}
+
+.surface-danger-soft,
+.surface-danger-soft-hover:hover {
+  background-color: var(--app-color-rose-50);
+}
+
+.surface-danger {
+  background-color: var(--app-color-rose-100);
+}
+
+.surface-danger-strong {
+  background-color: var(--app-color-rose-500);
+}
+
+.surface-danger-action {
+  background-color: var(--app-color-rose-600);
+}
+
+.surface-danger-action-hover:hover {
+  background-color: var(--app-color-rose-700);
+}
+
+.surface-info {
+  background-color: var(--app-color-sky-50);
+}
+
+.surface-info-strong {
+  background-color: var(--app-color-sky-100);
+}
+
+.border-soft {
+  border-color: var(--app-color-slate-200);
+}
+
+.border-subtle {
+  border-color: var(--app-color-slate-100);
+}
+
+.border-field {
+  border-color: var(--app-color-slate-300);
+}
+
+.border-selected {
+  border-color: var(--app-color-indigo-600);
+}
+
+.border-brand-soft {
+  border-color: var(--app-color-indigo-300);
+}
+
+.border-dark {
+  border-color: var(--app-color-slate-600);
+}
+
+.border-neutral {
+  border-color: var(--app-color-gray-200);
+}
+
+.border-success {
+  border-color: var(--app-color-emerald-200);
+}
+
+.border-warning {
+  border-color: var(--app-color-amber-300);
+}
+
+.border-danger {
+  border-color: var(--app-color-rose-200);
+}
+
+.border-danger-strong {
+  border-color: var(--app-color-rose-300);
+}
+
+.border-info {
+  border-color: var(--app-color-sky-200);
+}
+
+.peer:checked ~ .peer-selected-surface {
+  background-color: var(--app-color-white);
+}
+
+.peer:checked ~ .peer-selected-elevation {
+  box-shadow: var(--app-shadow-lg);
+}
+
+.border-width {
+  border-width: 1px;
+}
+
+.border-bottom {
+  border-bottom-width: 1px;
+}
+
+.border-bottom-strong {
+  border-bottom-width: 2px;
+}
+
+.border-left-strong {
+  border-left-width: 2px;
+}
+
+.border-top {
+  border-top-width: 1px;
+}
+
+.no-border {
+  border-width: 0;
+}
+
+.last-no-border:last-child {
+  border-width: 0;
+}
+
+.border-invisible {
+  border-color: transparent;
+}
+
+.surface-current {
+  background-color: currentColor;
+}
+
+.divide-rows > :not([hidden]) ~ :not([hidden]) {
+  border-top: 1px solid var(--app-color-slate-200);
+}
+
+.divide-subtle > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--app-color-slate-100);
+}
+
+.radius-small {
+  border-radius: var(--app-radius-default);
+}
+
+.radius-control-compact {
+  border-radius: var(--app-radius-md);
+}
+
+.radius-control {
+  border-radius: var(--app-radius-lg);
+}
+
+.radius-panel {
+  border-radius: var(--app-radius-xl);
+}
+
+.radius-card {
+  border-radius: var(--app-radius-2xl);
+}
+
+.radius-pill {
+  border-radius: var(--app-radius-full);
+}
+
+.elevation-subtle {
+  box-shadow: var(--app-shadow-sm);
+}
+
+.elevation-card {
+  box-shadow: var(--app-shadow);
+}
+
+.elevation-floating {
+  box-shadow: var(--app-shadow-lg);
+}
+
+.elevation-overlay {
+  box-shadow: var(--app-shadow-xl);
+}

@@ -1,0 +1,57 @@
+.cursor-interactive {
+  cursor: pointer;
+}
+
+.cursor-disabled:disabled {
+  cursor: not-allowed;
+}
+
+.max-width-compact {
+  max-width: 220px;
+}
+
+.min-height-control {
+  min-height: 38px;
+}
+
+.min-height-control-large {
+  min-height: 42px;
+}
+
+.min-width-compact {
+  min-width: 220px;
+}
+
+.min-width-medium {
+  min-width: 260px;
+}
+
+.min-width-table {
+  min-width: 420px;
+}
+
+.min-width-wide {
+  min-width: 560px;
+}
+
+.min-width-extra-wide {
+  min-width: 640px;
+}
+
+.activity-instructors-container {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.progress-bar-fill {
+  width: var(--progress-width);
+}
+
+.progress-bar-pending {
+  position: absolute;
+  inset-block: 0;
+  left: var(--progress-offset);
+  width: var(--progress-width);
+}

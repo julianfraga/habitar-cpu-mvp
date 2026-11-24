@@ -48,7 +48,7 @@
   const perActivity = {{ per_actividad|tojson }};
   const topActivities = {{ top|tojson }};
   const appColors = getComputedStyle(document.documentElement);
-  const chartColor = (token) => `rgb(${appColors.getPropertyValue(token).trim()})`;
+  const chartColor = (token) => appColors.getPropertyValue(token).trim();
 
   if (window.Chart && perActivity.length) {
     new Chart(document.getElementById('chartAsistencia'), {

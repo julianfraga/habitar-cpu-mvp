@@ -1,0 +1,40 @@
+.transition-layout,
+.transition-color,
+.transition-position {
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
+}
+
+.transition-layout {
+  transition-property: all;
+}
+
+.transition-color {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
+}
+
+.transition-position {
+  transition-property: transform;
+}
+
+@keyframes faq-contact-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.faq-contact-form-visible {
+  animation: faq-contact-fade-in 300ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faq-contact-form-visible {
+    animation: none;
+  }
+}

@@ -1,0 +1,21 @@
+.focus-ring-brand:focus {
+  --app-focus-ring-color: var(--app-color-indigo-500);
+}
+
+.focus-ring-neutral:focus {
+  --app-focus-ring-color: var(--app-color-slate-400);
+}
+
+.focus-ring-width:focus,
+.focus-no-outline:focus {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.focus-ring-width:focus {
+  box-shadow: 0 0 0 2px var(--app-focus-ring-color, var(--app-color-indigo-500));
+}
+
+.focus-surface-muted:focus {
+  background-color: var(--app-color-slate-100);
+}
