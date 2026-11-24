@@ -31,13 +31,12 @@ from app.models import (
     SesionAsistencia,
 )
 from app.config import settings
-from app.services.encuestas import estudiante_completo_encuesta
+from app.models.enums import ESTADO_CREDITOS_LISTO_PARA_ACREDITAR
 from app.services.consultas_comunes import is_enrolled
 from app.config import settings
+from app.services.exceptions import AsistenciaError
 from app.services.mailing import send_email
 
-class AsistenciaError(Exception):
-    pass
 
 
 def qr_data_uri(text: str) -> str:
@@ -53,109 +52,7 @@ def puede_gestionar_actividad(actividad: Actividad, user: User) -> bool:
         and any(docente.id == user.docente_id for docente in actividad.docentes)
     )
         
-    
-def _acreditar_creditos(
-    db: Session, actividad_id: int, user_id: int, cantidad: Decimal
-) -> bool:
-    '''Comprueba si el estudiante ya tiene acreditados los créditos de la 
-    actividad y, si no, si ha completado la encuesta los acredita.
-    '''
-    asistencia = (
-        db.query(Asistencia)
-        .filter(
-            Asistencia.actividad_id == actividad_id,
-            Asistencia.user_id == user_id,
-        )
-        .one_or_none()
-    )
-    if asistencia is None:
-        raise AsistenciaError("No se encontró la asistencia para acreditar.")
-    
-    # validar estado y early return si ya están acreditados
-    if asistencia.estado_creditos == ESTADO_CREDITOS_ACREDITADO:
-        return True
-    
-    if asistencia.estado_creditos != ESTADO_CREDITOS_PENDIENTE_ENCUESTA:
-        raise AsistenciaError("La asistencia tiene un estado de créditos inválido.")
 
-    # verificar completitud de la encuesta
-    if not estudiante_completo_encuesta(db, user_id, actividad_id):
-        return False
-    
-    # intentar actualizar el estado de la asistencia (con control de concurrencia)
-    marked = db.execute(
-        update(Asistencia)
-        .where(
-            Asistencia.actividad_id == actividad_id,
-            Asistencia.user_id == user_id,
-            Asistencia.estado_creditos == ESTADO_CREDITOS_PENDIENTE_ENCUESTA,
-        )
-        .values(estado_creditos=ESTADO_CREDITOS_ACREDITADO)
-    )
-    
-    # si hubo un conflicto de concurrencia, re-verificar estado actual
-    if marked.rowcount != 1:
-        asistencia = (
-            db.query(Asistencia)
-            .filter(
-                Asistencia.actividad_id == actividad_id,
-                Asistencia.user_id == user_id,
-            )
-            .one_or_none()
-        )
-        if asistencia is None:
-            raise AsistenciaError("No se encontró la asistencia para acreditar.")
-        return asistencia.estado_creditos == ESTADO_CREDITOS_ACREDITADO
-    
-    # actualizar créditos del estudiante de forma segura
-    result = db.execute(
-        update(Estudiante)
-        .where(Estudiante.user_id == user_id)
-        .values(creditos_acreditados=Estudiante.creditos_acreditados + cantidad)
-    )
-    if result.rowcount != 1:
-        raise AsistenciaError("No se pudo actualizar el registro de créditos del estudiante.")
-        
-    return True
-
-
-def creditos_pendientes_encuesta(db: Session, actividad_id: int, user_id: int) -> bool:
-    return (
-        db.query(Asistencia.id)
-        .filter(
-            Asistencia.actividad_id == actividad_id,
-            Asistencia.user_id == user_id,
-            Asistencia.estado_creditos == ESTADO_CREDITOS_PENDIENTE_ENCUESTA,
-        )
-        .first()
-        is not None
-    )
-
-
-def acreditar_creditos_pendientes(
-    db: Session, actividad_id: int, user_id: int
-) -> Decimal:
-    '''Acredita los créditos pendientes de encuesta para un estudiante en una actividad.
-    Devuelve la cantidad de créditos acreditados.
-    '''
-    actividad = db.get(Actividad, actividad_id)
-    if actividad is None:
-        return Decimal("0")
-    pendientes = (
-        db.query(Asistencia)
-        .filter(
-            Asistencia.actividad_id == actividad_id,
-            Asistencia.user_id == user_id,
-            Asistencia.estado_creditos == ESTADO_CREDITOS_PENDIENTE_ENCUESTA,
-        )
-        .all()
-    )
-    acreditados = Decimal("0")
-    for _ in pendientes:
-        cantidad = actividad.creditos
-        if _acreditar_creditos(db, actividad_id, user_id, cantidad):
-            acreditados += cantidad
-    return acreditados
 
 
 def _now() -> datetime:
@@ -482,7 +379,7 @@ def check_in(db: Session, token: str, user_id: int) -> Actividad:
     if not is_enrolled(db, ventana_asistencia.actividad_id, user_id):
         raise AsistenciaError("No estás inscripto en esta actividad.")
 
-    already = (
+    ya_registrado = (
         db.query(Asistencia)
         .filter(
             Asistencia.actividad_id == ventana_asistencia.actividad_id,
@@ -490,20 +387,31 @@ def check_in(db: Session, token: str, user_id: int) -> Actividad:
         )
         .first()
     )
-    if already:
+    if ya_registrado:
         raise AsistenciaError("Tu asistencia ya fue registrada.")
-
+    if actividad.encuesta_obligatoria:
+        estado_creditos = ESTADO_CREDITOS_PENDIENTE_ENCUESTA
+    else:
+        estado_creditos = ESTADO_CREDITOS_LISTO_PARA_ACREDITAR
     db.add(
         Asistencia(
             actividad_id=ventana_asistencia.actividad_id,
             user_id=user_id,
             validated_by=user_id,
-            estado_creditos=ESTADO_CREDITOS_PENDIENTE_ENCUESTA,
+            estado_creditos=estado_creditos,
         )
     )
     try:
         db.flush()
-        _acreditar_creditos(db, ventana_asistencia.actividad_id, user_id, actividad.creditos)
+        services.credits.resolver_creditos(
+            db = db, 
+            actividad_id = ventana_asistencia.actividad_id, 
+            user_id = user_id, 
+            encuesta_obligatoria = actividad.encuesta_obligatoria, 
+            creditos = actividad.creditos,
+            estado_creditos = estado_creditos
+        )
+        #_acreditar_creditos(db, ventana_asistencia.actividad_id, user_id, actividad.creditos)
         db.commit()
     except IntegrityError:
         # Concurrent double-scan: the unique constraint already recorded it.
