@@ -402,8 +402,10 @@ def test_update_after_close_reprograms_and_refreshes_teacher_access(
 
 
 def test_update_beyond_anticipation_threshold_keeps_standard_enrollment(
-    admin_actividades_client, user_factory
+    admin_actividades_client, user_factory, monkeypatch, caplog
 ):
+    from app.services import activity_updates
+
     client, db_session, docente, carrera = admin_actividades_client
     inicio_anterior = datetime.now(timezone.utc) + timedelta(
         days=settings.UMBRAL_ANTICIPACION_REPROGRAMACION_DIAS + 1
@@ -440,13 +442,21 @@ def test_update_beyond_anticipation_threshold_keeps_standard_enrollment(
     data["fecha_fin"] = to_local_datetime(
         fecha_nueva + timedelta(hours=2)
     ).strftime("%Y-%m-%dT%H:%M")
-    response = client.post(f"/admin/actividades/{actividad.id}", data=data)
+
+    def fail_notification(*args, **kwargs):
+        raise RuntimeError("notification test failure")
+
+    monkeypatch.setattr(activity_updates, "notify", fail_notification)
+    with caplog.at_level("ERROR", logger="habitar.activity_updates"):
+        response = client.post(f"/admin/actividades/{actividad.id}", data=data)
 
     db_session.refresh(actividad)
     assert response.status_code == 303
     assert actividad.estado == ESTADO_PUBLICADA
+    assert actividad.titulo == data["titulo"]
     assert not actividad.reprogramada_corto_plazo
     assert db_session.query(Inscripcion).one().estado == INSCRIPCION_ALTA
+    assert "notification test failure" in caplog.text
 
 
 @pytest.mark.skipif(

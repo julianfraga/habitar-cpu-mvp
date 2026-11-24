@@ -192,6 +192,19 @@ def inscriptos(db: Session, actividad_id: int) -> list[Inscripcion]:
     )
 
 
+def rearmar_recordatorios(db: Session, actividad_id: int) -> int:
+    actualizados = (
+        db.query(Inscripcion)
+        .filter(
+            Inscripcion.actividad_id == actividad_id,
+            Inscripcion.estado == INSCRIPCION_ALTA,
+        )
+        .update({Inscripcion.reminded: False})
+    )
+    db.commit()
+    return actualizados
+
+
 def baja_penalizada_previa(
     db: Session, actividad: Actividad, user_id: int
 ) -> bool:

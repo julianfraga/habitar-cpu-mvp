@@ -185,3 +185,25 @@ def creditos_pendientes_encuesta(db: Session, actividad_id: int, user_id: int) -
         .first()
         is not None
     )
+
+
+def resolver_pendientes_sin_encuesta(db: Session, actividad_id: int) -> int:
+    actividad = db.get(Actividad, actividad_id)
+    if actividad is None:
+        raise AsistenciaError("No se encontró la actividad para resolver créditos.")
+    if actividad.encuesta_obligatoria:
+        return 0
+
+    pendientes = (
+        db.query(Asistencia.user_id)
+        .filter(
+            Asistencia.actividad_id == actividad_id,
+            Asistencia.estado_creditos == ESTADO_CREDITOS_PENDIENTE_ENCUESTA,
+        )
+        .all()
+    )
+    for (user_id,) in pendientes:
+        resolver_creditos(db, actividad_id, user_id)
+    if pendientes:
+        db.commit()
+    return len(pendientes)
