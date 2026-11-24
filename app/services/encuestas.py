@@ -50,7 +50,7 @@ def procesar_envio_encuesta(
         form_respuestas:list[str],
         form_rating:int,
     ):
-    from app.services.asistencia import acreditar_creditos_pendientes
+    from app.services.credits import resolver_creditos
     actividad = db.get(Actividad, actividad_id)
     if actividad is None or not actividad.encuesta_obligatoria:
         raise EncuestaNoRequeridaError()
@@ -91,8 +91,6 @@ def procesar_envio_encuesta(
         row.rating = rating
         row.respuestas = respuestas
     
-    puntos_acreditados = acreditar_creditos_pendientes(
-        db, actividad_id, user_id
-    )
+    puntos_acreditados = resolver_creditos(db, actividad_id, user_id)
     db.commit()
     return puntos_acreditados

@@ -48,7 +48,7 @@ def checkin_submit(
             request, "checkin_page",
             query_params={"err": str(exc)},
         )
-    if services.asistencia.creditos_pendientes_encuesta(
+    if services.credits.creditos_pendientes_encuesta(
         db, actividad.id, user.id
     ):
         return redirect_to(

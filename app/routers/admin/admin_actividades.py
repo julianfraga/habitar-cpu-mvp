@@ -285,7 +285,7 @@ def actualizar(
             .all()
         )
         for (estudiante_id,) in estudiantes_pendientes:
-            services.asistencia.acreditar_creditos_pendientes(
+            services.credits.resolver_creditos(
                 db, actividad_id, estudiante_id
             )
         if estudiantes_pendientes:

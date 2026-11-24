@@ -6,14 +6,14 @@ from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueCons
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
-from app.models.enums import ESTADO_CREDITOS_ACREDITADO
+from app.models.enums import ESTADO_CREDITOS_NO_ACREDITADO
 
 
 class Asistencia(Base):
     __tablename__ = "asistencia"
     __table_args__ = (
         CheckConstraint(
-            "estado_creditos IN ('acreditado', 'pendiente_encuesta')",
+            "estado_creditos IN ('acreditado', 'pendiente_encuesta', 'no_acreditado')",
             name="ck_asistencia_estado_creditos_valido",
         ),
         UniqueConstraint("actividad_id", "user_id", name="uq_asistencia_actividad_user"),
@@ -29,8 +29,8 @@ class Asistencia(Base):
     estado_creditos: Mapped[str] = mapped_column(
         String(30),
         nullable=False,
-        default=ESTADO_CREDITOS_ACREDITADO,
-        server_default=text("'acreditado'"),
+        default=ESTADO_CREDITOS_NO_ACREDITADO,
+        server_default=text("'no_acreditado'"),
     )
     actividad: Mapped["Actividad"] = relationship()
     user: Mapped["User"] = relationship(foreign_keys=[user_id])

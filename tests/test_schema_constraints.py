@@ -4,7 +4,12 @@ from decimal import Decimal
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from app.models import Estudiante, RespuestaEncuesta
+from app.models import Asistencia, Estudiante, RespuestaEncuesta
+from app.models.enums import (
+    ESTADO_CREDITOS_ACREDITADO,
+    ESTADO_CREDITOS_NO_ACREDITADO,
+    ESTADO_CREDITOS_PENDIENTE_ENCUESTA,
+)
 
 
 @pytest.mark.parametrize("rating", [0, 6])
@@ -88,3 +93,63 @@ def test_student_credit_balances_preserve_half_credit_exactly(
     assert refreshed.creditos_acreditados == Decimal("0.5")
     assert refreshed.creditos_requeridos == Decimal("10.5")
     assert refreshed.creditos_penalizacion == Decimal("1.5")
+
+
+@pytest.mark.parametrize(
+    "estado",
+    [
+        ESTADO_CREDITOS_ACREDITADO,
+        ESTADO_CREDITOS_PENDIENTE_ENCUESTA,
+        ESTADO_CREDITOS_NO_ACREDITADO,
+    ],
+)
+def test_attendance_accepts_valid_credit_states(
+    db_session, actividad_factory, user_factory, estado
+):
+    actividad = actividad_factory()
+    estudiante = user_factory()
+    db_session.add(
+        Asistencia(
+            actividad_id=actividad.id,
+            user_id=estudiante.id,
+            validated_by=estudiante.id,
+            estado_creditos=estado,
+        )
+    )
+
+    db_session.flush()
+
+
+def test_attendance_defaults_to_no_acreditado(
+    db_session, actividad_factory, user_factory
+):
+    actividad = actividad_factory()
+    estudiante = user_factory()
+    asistencia = Asistencia(
+        actividad_id=actividad.id,
+        user_id=estudiante.id,
+        validated_by=estudiante.id,
+    )
+    db_session.add(asistencia)
+
+    db_session.flush()
+
+    assert asistencia.estado_creditos == ESTADO_CREDITOS_NO_ACREDITADO
+
+
+def test_attendance_rejects_removed_ready_state(
+    db_session, actividad_factory, user_factory
+):
+    actividad = actividad_factory()
+    estudiante = user_factory()
+    db_session.add(
+        Asistencia(
+            actividad_id=actividad.id,
+            user_id=estudiante.id,
+            validated_by=estudiante.id,
+            estado_creditos="listo_para_acreditar",
+        )
+    )
+
+    with pytest.raises(IntegrityError):
+        db_session.flush()

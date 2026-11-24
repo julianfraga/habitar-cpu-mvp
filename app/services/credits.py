@@ -9,11 +9,12 @@ from sqlalchemy.orm import Session
 from app.models import (
     Actividad,
     Asistencia,
+    ESTADO_CREDITOS_NO_ACREDITADO,
     ESTADO_CREDITOS_PENDIENTE_ENCUESTA,
     Estudiante,
 )
-from app.models.enums import ESTADO_CREDITOS_ACREDITADO, ESTADO_CREDITOS_LISTO_PARA_ACREDITAR
-from app.services.exceptions import AsistenciaError, CreditosError, EncuestaPendienteError
+from app.models.enums import ESTADO_CREDITOS_ACREDITADO
+from app.services.exceptions import AsistenciaError, CreditosError
 
 
 def required_credits(db: Session, user_id: int) -> Decimal:
@@ -26,17 +27,6 @@ def required_credits(db: Session, user_id: int) -> Decimal:
 def accumulated_credits(db: Session, user_id: int) -> Decimal:
     estudiante = db.get(Estudiante, user_id)
     return estudiante.creditos_acreditados if estudiante else Decimal("0")
-
-
-def completed_actividades(db: Session, user_id: int) -> list[tuple[Actividad, object]]:
-    rows = (
-        db.query(Actividad, Asistencia.validated_at)
-        .join(Asistencia, Asistencia.actividad_id == Actividad.id)
-        .filter(Asistencia.user_id == user_id)
-        .order_by(Asistencia.validated_at.desc())
-        .all()
-    )
-    return [(r[0], r[1]) for r in rows]
 
 
 def pending_survey_activities(db: Session, user_id: int) -> list[Actividad]:
@@ -76,43 +66,82 @@ def progress(db: Session, user_id: int) -> dict:
         "complete": acc >= req,
     }
 def resolver_creditos(
-        db:Session, 
-        actividad_id:int, 
-        user_id:int, 
-        encuesta_obligatoria:bool, 
-        creditos:float, 
-        estado_creditos:str
-    ):
-    '''Si no hay encuesta, acredita. Si hay encuesta, devuelve false'''
-    # #checkear correcto registro de asistencia  
-    # asistencia = (
-    #     db.query(Asistencia)
-    #     .filter(
-    #         Asistencia.actividad_id == actividad_id,
-    #         Asistencia.user_id == user_id,
-    #     )
-    #     .one_or_none()
-    # )
-    # if asistencia is None:
-    #     raise AsistenciaError("No se encontró la asistencia para acreditar.")
-    if estado_creditos == ESTADO_CREDITOS_ACREDITADO:
-        raise CreditosError("Los créditos ya fueron computados")
+    db: Session, actividad_id: int, user_id: int
+) -> Decimal:
+    """Resolve attendance credit state and award eligible credits once."""
+    actividad = db.get(Actividad, actividad_id)
+    if actividad is None:
+        raise AsistenciaError("No se encontró la actividad para acreditar.")
+    asistencia = (
+        db.query(Asistencia)
+        .filter(
+            Asistencia.actividad_id == actividad_id,
+            Asistencia.user_id == user_id,
+        )
+        .one_or_none()
+    )
+    if asistencia is None:
+        raise AsistenciaError("No se encontró la asistencia para acreditar.")
+    if asistencia.estado_creditos == ESTADO_CREDITOS_ACREDITADO:
+        return Decimal("0")
+    if asistencia.estado_creditos not in {
+        ESTADO_CREDITOS_NO_ACREDITADO,
+        ESTADO_CREDITOS_PENDIENTE_ENCUESTA,
+    }:
+        raise CreditosError("La asistencia tiene un estado de créditos inválido.")
 
-    elif estado_creditos == ESTADO_CREDITOS_PENDIENTE_ENCUESTA:
-        raise EncuestaPendienteError('Falta completar la encuesta')
-    
-    elif estado_creditos == ESTADO_CREDITOS_LISTO_PARA_ACREDITAR:
-        _acreditar_creditos(db, actividad_id, user_id, cantidad=creditos)
+    from app.services.encuestas import estudiante_completo_encuesta
+
+    if not estudiante_completo_encuesta(db, user_id, actividad_id):
+        marked = db.execute(
+            update(Asistencia)
+            .where(
+                Asistencia.actividad_id == actividad_id,
+                Asistencia.user_id == user_id,
+                Asistencia.estado_creditos.in_(
+                    (
+                        ESTADO_CREDITOS_NO_ACREDITADO,
+                        ESTADO_CREDITOS_PENDIENTE_ENCUESTA,
+                    )
+                ),
+            )
+            .values(estado_creditos=ESTADO_CREDITOS_PENDIENTE_ENCUESTA)
+        )
+        if marked.rowcount != 1:
+            current_state = (
+                db.query(Asistencia.estado_creditos)
+                .filter(
+                    Asistencia.actividad_id == actividad_id,
+                    Asistencia.user_id == user_id,
+                )
+                .scalar()
+            )
+            if current_state is None:
+                raise AsistenciaError("No se encontró la asistencia para acreditar.")
+            if current_state not in {
+                ESTADO_CREDITOS_ACREDITADO,
+                ESTADO_CREDITOS_NO_ACREDITADO,
+                ESTADO_CREDITOS_PENDIENTE_ENCUESTA,
+            }:
+                raise CreditosError("La asistencia tiene un estado de créditos inválido.")
+        return Decimal("0")
+
+    return _acreditar_creditos(db, actividad_id, user_id, actividad.creditos)
 
 def _acreditar_creditos(
     db: Session, actividad_id: int, user_id: int, cantidad: Decimal
-) -> bool:
+) -> Decimal:
     marked = db.execute(
         update(Asistencia)
         .where(
             Asistencia.actividad_id == actividad_id,
             Asistencia.user_id == user_id,
-            Asistencia.estado_creditos == ESTADO_CREDITOS_PENDIENTE_ENCUESTA,
+            Asistencia.estado_creditos.in_(
+                (
+                    ESTADO_CREDITOS_NO_ACREDITADO,
+                    ESTADO_CREDITOS_PENDIENTE_ENCUESTA,
+                )
+            ),
         )
         .values(estado_creditos=ESTADO_CREDITOS_ACREDITADO)
     )
@@ -129,7 +158,9 @@ def _acreditar_creditos(
         )
         if asistencia is None:
             raise AsistenciaError("No se encontró la asistencia para acreditar.")
-        return asistencia.estado_creditos == ESTADO_CREDITOS_ACREDITADO
+        if asistencia.estado_creditos == ESTADO_CREDITOS_ACREDITADO:
+            return Decimal("0")
+        raise CreditosError("No se pudo actualizar el estado de los créditos.")
     
     # actualizar créditos del estudiante de forma segura
     result = db.execute(
@@ -140,7 +171,7 @@ def _acreditar_creditos(
     if result.rowcount != 1:
         raise AsistenciaError("No se pudo actualizar el registro de créditos del estudiante.")
         
-    return True
+    return cantidad
 
 
 def creditos_pendientes_encuesta(db: Session, actividad_id: int, user_id: int) -> bool:
@@ -154,29 +185,3 @@ def creditos_pendientes_encuesta(db: Session, actividad_id: int, user_id: int) -
         .first()
         is not None
     )
-
-
-def acreditar_creditos_pendientes(
-    db: Session, actividad_id: int, user_id: int
-) -> Decimal:
-    '''Acredita los créditos pendientes de encuesta para un estudiante en una actividad.
-    Devuelve la cantidad de créditos acreditados.
-    '''
-    actividad = db.get(Actividad, actividad_id)
-    if actividad is None:
-        return Decimal("0")
-    pendientes = (
-        db.query(Asistencia)
-        .filter(
-            Asistencia.actividad_id == actividad_id,
-            Asistencia.user_id == user_id,
-            Asistencia.estado_creditos == ESTADO_CREDITOS_PENDIENTE_ENCUESTA,
-        )
-        .all()
-    )
-    acreditados = Decimal("0")
-    for _ in pendientes:
-        cantidad = actividad.creditos
-        if _acreditar_creditos(db, actividad_id, user_id, cantidad):
-            acreditados += cantidad
-    return acreditados

@@ -6,11 +6,10 @@ import io
 import json
 import secrets
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
 from pathlib import Path
 
 import qrcode
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -22,7 +21,6 @@ from app.models import (
     User,
     VentanaAsistencia,
     ESTADO_CREDITOS_ACREDITADO,
-    ESTADO_CREDITOS_PENDIENTE_ENCUESTA,
     ESTADO_PUBLICADA,
     INSCRIPCION_ALTA,
     ROL_COORDINACION,
@@ -31,12 +29,10 @@ from app.models import (
     SesionAsistencia,
 )
 from app.config import settings
-from app.models.enums import ESTADO_CREDITOS_LISTO_PARA_ACREDITAR
 from app.services.consultas_comunes import is_enrolled
-from app.config import settings
 from app.services.exceptions import AsistenciaError
 from app.services.mailing import send_email
-
+from app.services.credits import resolver_creditos
 
 
 def qr_data_uri(text: str) -> str:
@@ -53,33 +49,6 @@ def puede_gestionar_actividad(actividad: Actividad, user: User) -> bool:
     )
         
     
-def _acreditar_creditos(
-    db: Session, actividad_id: int, user_id: int, cantidad: Decimal
-) -> bool:
-    '''Comprueba si el estudiante ya tiene acreditados los créditos de la 
-    actividad y, si no, si ha completado la encuesta los acredita.
-    '''
-    from app.services.encuestas import estudiante_completo_encuesta
-    asistencia = (
-        db.query(Asistencia)
-        .filter(
-            Asistencia.actividad_id == actividad_id,
-            Asistencia.user_id == user_id,
-        )
-        .one_or_none()
-    )
-    if asistencia is None:
-        raise AsistenciaError("No se encontró la asistencia para acreditar.")
-    
-    # validar estado y early return si ya están acreditados
-    if asistencia.estado_creditos == ESTADO_CREDITOS_ACREDITADO:
-        return True
-    
-    if asistencia.estado_creditos != ESTADO_CREDITOS_PENDIENTE_ENCUESTA:
-        raise AsistenciaError("La asistencia tiene un estado de créditos inválido.")
-
-
-
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -414,29 +383,16 @@ def check_in(db: Session, token: str, user_id: int) -> Actividad:
     )
     if ya_registrado:
         raise AsistenciaError("Tu asistencia ya fue registrada.")
-    if actividad.encuesta_obligatoria:
-        estado_creditos = ESTADO_CREDITOS_PENDIENTE_ENCUESTA
-    else:
-        estado_creditos = ESTADO_CREDITOS_LISTO_PARA_ACREDITAR
     db.add(
         Asistencia(
             actividad_id=ventana_asistencia.actividad_id,
             user_id=user_id,
             validated_by=user_id,
-            estado_creditos=estado_creditos,
         )
     )
     try:
         db.flush()
-        services.credits.resolver_creditos(
-            db = db, 
-            actividad_id = ventana_asistencia.actividad_id, 
-            user_id = user_id, 
-            encuesta_obligatoria = actividad.encuesta_obligatoria, 
-            creditos = actividad.creditos,
-            estado_creditos = estado_creditos
-        )
-        #_acreditar_creditos(db, ventana_asistencia.actividad_id, user_id, actividad.creditos)
+        resolver_creditos(db, ventana_asistencia.actividad_id, user_id)
         db.commit()
     except IntegrityError:
         # Concurrent double-scan: the unique constraint already recorded it.
@@ -480,21 +436,19 @@ def mark_present_manual(
         .first()
     )
     if existing:
-        credited = _acreditar_creditos(
-            db, actividad_id, user_id, actividad.creditos
-        )
+        resolver_creditos(db, actividad_id, user_id)
         db.commit()
-        return credited
+        return existing.estado_creditos == ESTADO_CREDITOS_ACREDITADO
     attendance = Asistencia(
         actividad_id=actividad_id,
         user_id=user_id,
         validated_by=validated_by,
-        estado_creditos=ESTADO_CREDITOS_PENDIENTE_ENCUESTA,
     )
     db.add(attendance)
     try:
         db.flush()
-        credited = _acreditar_creditos(db, actividad_id, user_id, actividad.creditos)
+        resolver_creditos(db, actividad_id, user_id)
+        credited = attendance.estado_creditos == ESTADO_CREDITOS_ACREDITADO
         db.commit()
         return credited
     except IntegrityError:

@@ -1,11 +1,11 @@
 from datetime import datetime, timedelta, timezone
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 
 from fastapi.testclient import TestClient
+from starlette.requests import Request
 
 from app.database import get_db
 from app.main import app
-import app.main as main_module
 from app.models import (
     Asistencia,
     ESTADO_CREDITOS_ACREDITADO,
@@ -13,14 +13,62 @@ from app.models import (
     ESTADO_PUBLICADA,
     RespuestaEncuesta,
 )
+from app.routers.asistencia import checkin_submit
 from app.security import hash_password
 from app.services import asistencia as services_asistencia
 from app.services.credits import accumulated_credits
 from app.services.inscripcion import inscribir
 
 
+def test_checkin_post_redirects_to_survey_when_credits_are_pending(
+    db_session, user_factory, actividad_factory
+):
+    student = user_factory()
+    activity = actividad_factory(
+        estado=ESTADO_PUBLICADA,
+        creditos=3,
+        fecha_inicio=datetime.now(timezone.utc) + timedelta(days=2),
+    )
+    inscribir(db_session, activity.id, student.id)
+    activity.fecha_inicio = datetime.now(timezone.utc) + timedelta(minutes=20)
+    activity.fecha_fin = activity.fecha_inicio + timedelta(hours=2)
+    db_session.commit()
+    window = services_asistencia.asegurar_ventana_asistencia(
+        db_session, activity.id
+    )
+    request = Request(
+        {
+            "type": "http",
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "path": "/checkin",
+            "raw_path": b"/checkin",
+            "query_string": b"",
+            "root_path": "",
+            "headers": [],
+            "client": ("testclient", 50000),
+            "server": ("testserver", 80),
+            "app": app,
+            "session": {},
+        }
+    )
+
+    response = checkin_submit(
+        request, codigo=window.codigo, user=student, db=db_session
+    )
+
+    assert response.status_code == 303
+    assert urlsplit(response.headers["location"]).path == (
+        f"/actividades/{activity.id}/encuesta"
+    )
+    attendance = db_session.query(Asistencia).one()
+    assert attendance.estado_creditos == ESTADO_CREDITOS_PENDIENTE_ENCUESTA
+    assert accumulated_credits(db_session, student.id) == 0
+
+
 def test_manual_attendance_stays_valid_and_survey_submission_awards_credits(
-    db_session, user_factory, carrera_factory, actividad_factory, monkeypatch
+    db_session, user_factory, carrera_factory, actividad_factory
 ):
     student = user_factory(email="student@example.com")
     student.pw_hash = hash_password("student-password")
@@ -44,7 +92,6 @@ def test_manual_attendance_stays_valid_and_survey_submission_awards_credits(
     def override_get_db():
         yield db_session
 
-    monkeypatch.setattr(main_module, "_init_database", lambda: None)
     app.dependency_overrides[get_db] = override_get_db
     try:
         with TestClient(app, follow_redirects=False) as client:
@@ -109,7 +156,7 @@ def test_manual_attendance_stays_valid_and_survey_submission_awards_credits(
 
 
 def test_admin_marks_pending_attendance_revoke_without_redirect_and_student_sees_survey_prompt(
-    db_session, user_factory, carrera_factory, actividad_factory, monkeypatch
+    db_session, user_factory, carrera_factory, actividad_factory
 ):
     student = user_factory(email="student-admin-attendance@example.com")
     student.pw_hash = hash_password("student-password")
@@ -130,7 +177,6 @@ def test_admin_marks_pending_attendance_revoke_without_redirect_and_student_sees
     def override_get_db():
         yield db_session
 
-    monkeypatch.setattr(main_module, "_init_database", lambda: None)
     app.dependency_overrides[get_db] = override_get_db
     try:
         with TestClient(app, follow_redirects=False) as client:
@@ -233,7 +279,6 @@ def test_teacher_close_link_closes_window_without_login(
     def override_get_db():
         yield db_session
 
-    monkeypatch.setattr(main_module, "_init_database", lambda: None)
     app.dependency_overrides[get_db] = override_get_db
     try:
         with TestClient(app, follow_redirects=False) as client:

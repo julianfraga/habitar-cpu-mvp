@@ -19,15 +19,13 @@ from app.services.asistencia import (
     cerrar_ventana_asistencia,
     asegurar_ventana_asistencia,
     mark_present_manual,
-    mark_present_manual,
     present_user_ids,
-    acreditar_creditos_pendientes,
 )
 from app.services.encuestas import (
     estudiante_completo_encuesta,
     preparar_respuestas,
 )
-from app.services.credits import accumulated_credits
+from app.services.credits import accumulated_credits, resolver_creditos
 from app.services.inscripcion import inscribir
 
 
@@ -317,16 +315,12 @@ def test_check_in_defers_credits_until_survey_then_releases_once(
     )
     db_session.flush()
     assert estudiante_completo_encuesta(db_session, estudiante.id, actividad.id)
-    assert acreditar_creditos_pendientes(
-        db_session, actividad.id, estudiante.id
-    ) == actividad.creditos
+    assert resolver_creditos(db_session, actividad.id, estudiante.id) == actividad.creditos
     db_session.commit()
 
     assert asistencia.estado_creditos == ESTADO_CREDITOS_ACREDITADO
     assert accumulated_credits(db_session, estudiante.id) == actividad.creditos
-    assert acreditar_creditos_pendientes(
-        db_session, actividad.id, estudiante.id
-    ) == 0
+    assert resolver_creditos(db_session, actividad.id, estudiante.id) == 0
     assert accumulated_credits(db_session, estudiante.id) == actividad.creditos
 
 

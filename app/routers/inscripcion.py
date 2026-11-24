@@ -98,7 +98,7 @@ def home(
         if to_utc_datetime(a.fecha_fin) >= now
     ]
     progreso = services.credits.progress(db, user.id)
-    historial = services.credits.completed_actividades(db, user.id)
+    historial = services.consultas_comunes.completed_actividades(db, user.id)
     encuestas_pendientes = services.credits.pending_survey_activities(db, user.id)
     return render(
         request, "student/home.html", user=user, db=db,

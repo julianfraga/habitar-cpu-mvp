@@ -4,11 +4,10 @@ from app.models import (
 )
 from app.services.credits import (
     accumulated_credits,
-    completed_actividades,
     progress,
     required_credits,
 )
-
+from app.services.consultas_comunes import completed_actividades
 
 def test_required_credits_usa_valor_individual_y_penalizaciones(
     db_session, user_factory

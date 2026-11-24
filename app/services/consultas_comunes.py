@@ -2,6 +2,7 @@ from __future__ import annotations
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session, contains_eager
 
+from app.models.actividad import Actividad
 from app.models.asistencia import Asistencia
 from app.models.carrera import Carrera
 from app.models.inscripcion import Inscripcion
@@ -13,6 +14,15 @@ from app.models.tipo_carrera import TipoCarrera
 #Tuve que hacer este módulo de consultas para romper una importación circular
 # TODO: revisar arquitectura y ver bien cómo organizar los módulos
 # capaz hacer funciones proxy en los módulos solo para organizar los contenidos?
+def completed_actividades(db: Session, user_id: int) -> list[tuple[Actividad, object]]:
+    rows = (
+        db.query(Actividad, Asistencia.validated_at)
+        .join(Asistencia, Asistencia.actividad_id == Actividad.id)
+        .filter(Asistencia.user_id == user_id)
+        .order_by(Asistencia.validated_at.desc())
+        .all()
+    )
+    return [(r[0], r[1]) for r in rows]
 
 def asistencia_validada(db: Session, actividad_id: int, user_id: int)-> bool:
     stmt = select(
