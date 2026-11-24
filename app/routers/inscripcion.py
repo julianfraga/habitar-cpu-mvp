@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import User
 from app.services.notifications import notify
-from app.security import current_user_required, requiere_roles
+from app.security import requiere_roles
 from app import services
 from app.services.parsing import to_utc_datetime
 from app.templating import redirect_to, render

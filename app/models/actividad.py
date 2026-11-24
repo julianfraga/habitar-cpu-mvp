@@ -17,7 +17,6 @@ if TYPE_CHECKING:
     from app.models.docente import Docente
     from app.models.inscripcion import Inscripcion
     from app.models.respuesta_encuesta import RespuestaEncuesta
-    from app.models.user import User
 
 
 def _as_utc(value: datetime) -> datetime:

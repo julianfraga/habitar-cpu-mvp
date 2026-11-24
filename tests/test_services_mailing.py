@@ -1,4 +1,6 @@
 from email.message import EmailMessage
+import asyncio
+from threading import get_ident
 from unittest.mock import MagicMock, call, patch
 
 import pytest
@@ -16,7 +18,7 @@ def test_send_email_logs_to_console_when_smtp_is_not_configured(caplog, monkeypa
 
     assert "EMAIL (console backend) -> alumno@example.com" in caplog.text
     assert "Alta de usuario" in caplog.text
-    assert "Hola Alumno" in caplog.text
+    assert "Hola Alumno" not in caplog.text
 
 
 def test_send_email_does_not_log_content_outside_development(caplog, monkeypatch):
@@ -82,6 +84,7 @@ def test_send_email_logs_smtp_failure_without_raising(caplog, monkeypatch):
 def test_enviar_mails_verificacion_sends_one_email_per_account(monkeypatch):
     send_email = MagicMock()
     monkeypatch.setattr(mailing, "send_email", send_email)
+    monkeypatch.setattr(settings, "PUBLIC_BASE_URL", "habitardigital.com")
     contenido = [
         {
             "email": "ana@example.com",
@@ -116,4 +119,57 @@ def test_enviar_mails_verificacion_sends_one_email_per_account(monkeypatch):
                 "de correo juan@example.com y contraseña 654321"
             ),
         ),
+    ]
+
+
+def test_credential_background_task_uses_session_in_worker_thread(monkeypatch):
+    main_thread_id = get_ident()
+    worker_thread_ids = []
+    session = MagicMock()
+    session.__enter__.return_value = session
+
+    def create_session():
+        worker_thread_ids.append(get_ident())
+        return session
+
+    def regenerate_credentials(db, user_id):
+        assert db is session
+        assert user_id == 42
+        worker_thread_ids.append(get_ident())
+        return {
+            "email": "alumno@example.com",
+            "nombre": "Ana",
+            "apellido": "Pérez",
+            "password_temporal": "123456",
+        }
+
+    sent_payloads = []
+
+    def send_credentials(payload):
+        sent_payloads.append(payload)
+        worker_thread_ids.append(get_ident())
+
+    monkeypatch.setattr(mailing, "SessionLocal", create_session)
+    monkeypatch.setattr(
+        mailing.services.identity,
+        "regenerar_credenciales_usuario",
+        regenerate_credentials,
+    )
+    monkeypatch.setattr(mailing, "enviar_mails_verificacion", send_credentials)
+
+    asyncio.run(mailing.reenviar_credenciales_async(42))
+
+    assert worker_thread_ids
+    assert len(set(worker_thread_ids)) == 1
+    assert worker_thread_ids[0] != main_thread_id
+    session.__exit__.assert_called_once()
+    assert sent_payloads == [
+        [
+            {
+                "email": "alumno@example.com",
+                "nombre": "Ana",
+                "apellido": "Pérez",
+                "password_temporal": "123456",
+            }
+        ]
     ]

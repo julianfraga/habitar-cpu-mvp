@@ -1,12 +1,13 @@
 from typing import Optional
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session,contains_eager
+from sqlalchemy.orm import Session
 from app.models import Carrera, Estudiante, TipoCarrera, User
 from app.models.enums import (
     ESTADO_BORRADOR,
     ROL_ESTUDIANTE,
     TODAS_LAS_CARRERAS_STRING,
 )
+from app.services.consultas_comunes import get_carreras as consultar_carreras
 
 def _obtener_y_validar_tipo_id(
     db: Session, 
@@ -147,14 +148,7 @@ def get_carreras_desde_dropdown(carreras_input: list[str], db: Session) -> list[
     return carreras_encontradas
 
 def get_carreras(db: Session) -> list[Carrera]:
-    return (db.query(Carrera)
-        .join(Carrera.tipo)
-        .options(contains_eager(Carrera.tipo))
-        .order_by(
-            TipoCarrera.nombre.asc(),  
-            Carrera.nombre.asc()
-        )
-        .all())
+    return consultar_carreras(db)
 
 def get_by_id(db: Session, carrera_id: int) -> Carrera | None:
     return db.get(Carrera, carrera_id)

@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 from app.models.enums import ESTADO_CREDITOS_NO_ACREDITADO
+
+if TYPE_CHECKING:
+    from app.models.actividad import Actividad
+    from app.models.user import User
 
 
 class Asistencia(Base):

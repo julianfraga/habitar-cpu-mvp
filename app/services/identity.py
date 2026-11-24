@@ -1,6 +1,7 @@
 """Identity / SIU-mock service. Single swap point for real SIU Guaraní integration."""
 from __future__ import annotations
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import secrets
@@ -9,18 +10,120 @@ import pandas as pd
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import Estudiante, Persona, ROL_ESTUDIANTE, User
+from app.models import (
+    Estudiante,
+    PasswordReset,
+    Persona,
+    ROL_ESTUDIANTE,
+    User,
+)
 
 from app.security import hash_password, verify_password
+from app.services.parsing import to_utc_datetime
 
 
 class SignupError(Exception):
     pass
 
 
+PASSWORD_RESET_TTL = timedelta(minutes=15)
+PASSWORD_RESET_COOLDOWN = timedelta(seconds=60)
+PASSWORD_RESET_MAX_ATTEMPTS = 5
+
+
 def password_reset_digest(email: str, code: str, secret_key: str) -> str:
     value = f"{email}:{code}".encode()
     return hmac.new(secret_key.encode(), value, hashlib.sha256).hexdigest()
+
+
+def request_password_reset_code(
+    db: Session, email: str, secret_key: str
+) -> tuple[User, str] | None:
+    user = (
+        db.query(User)
+        .join(User.persona)
+        .filter(Persona.email == email, User.rol == ROL_ESTUDIANTE)
+        .first()
+    )
+    if user is None:
+        return None
+
+    now = datetime.now(timezone.utc)
+    reset = db.get(PasswordReset, user.id)
+    if (
+        reset is not None
+        and to_utc_datetime(reset.created_at) > now - PASSWORD_RESET_COOLDOWN
+    ):
+        return None
+
+    if reset is None:
+        reset = PasswordReset(
+            user_id=user.id,
+            code_digest="",
+            expires_at=now + PASSWORD_RESET_TTL,
+            attempts=0,
+        )
+        db.add(reset)
+
+    reset_code = f"{secrets.randbelow(1_000_000):06d}"
+    reset.code_digest = password_reset_digest(email, reset_code, secret_key)
+    reset.expires_at = now + PASSWORD_RESET_TTL
+    reset.attempts = 0
+    db.commit()
+    return user, reset_code
+
+
+def get_valid_password_reset(
+    db: Session,
+    email: str,
+    code: str,
+    secret_key: str,
+) -> PasswordReset | None:
+    reset = (
+        db.query(PasswordReset)
+        .join(User, User.id == PasswordReset.user_id)
+        .join(User.persona)
+        .filter(Persona.email == email, User.rol == ROL_ESTUDIANTE)
+        .first()
+    )
+    if reset is None:
+        return None
+
+    now = datetime.now(timezone.utc)
+    if (
+        to_utc_datetime(reset.expires_at) <= now
+        or reset.attempts >= PASSWORD_RESET_MAX_ATTEMPTS
+    ):
+        db.delete(reset)
+        db.commit()
+        return None
+
+    expected_digest = password_reset_digest(email, code, secret_key)
+    if hmac.compare_digest(reset.code_digest, expected_digest):
+        return reset
+
+    reset.attempts += 1
+    if reset.attempts >= PASSWORD_RESET_MAX_ATTEMPTS:
+        db.delete(reset)
+    db.commit()
+    return None
+
+
+def set_password_from_reset(
+    db: Session,
+    reset: PasswordReset,
+    password: str,
+) -> bool:
+    user = db.get(User, reset.user_id)
+    if user is None:
+        db.delete(reset)
+        db.commit()
+        return False
+
+    user.pw_hash = hash_password(password)
+    db.delete(reset)
+    db.commit()
+    return True
 
 
 @dataclass(frozen=True)
@@ -215,7 +318,7 @@ def regenerar_credenciales_usuario(db: Session, user_id: int) -> dict[str, str]:
     db.refresh(usuario)
 
     return {
-        "usuario": usuario,
+        "nombre": usuario.nombre,
         "apellido": usuario.apellido,
         "email": usuario.email,
         "password_temporal": nueva_password,

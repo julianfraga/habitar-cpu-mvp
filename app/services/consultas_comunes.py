@@ -1,4 +1,6 @@
 from __future__ import annotations
+from datetime import datetime
+
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session, contains_eager
 
@@ -14,7 +16,9 @@ from app.models.tipo_carrera import TipoCarrera
 #Tuve que hacer este módulo de consultas para romper una importación circular
 # TODO: revisar arquitectura y ver bien cómo organizar los módulos
 # capaz hacer funciones proxy en los módulos solo para organizar los contenidos?
-def completed_actividades(db: Session, user_id: int) -> list[tuple[Actividad, object]]:
+def completed_actividades(
+    db: Session, user_id: int
+) -> list[tuple[Actividad, datetime]]:
     rows = (
         db.query(Actividad, Asistencia.validated_at)
         .join(Asistencia, Asistencia.actividad_id == Actividad.id)

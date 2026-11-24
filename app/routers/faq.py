@@ -4,8 +4,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy.orm import Session
 
+from app import services
 from app.database import get_db
-from app.models import Faq, FaqCategoria, Mensaje, ROL_COORDINACION, User
+from app.models import User
 from app.security import current_user_required, requiere_roles
 from app.templating import redirect_to, render
 
@@ -15,15 +16,13 @@ admin_faq_router = APIRouter()
 
 @router.get("/faq")
 def faq_list(request: Request, user: User = Depends(current_user_required), db: Session = Depends(get_db)):
-    items = db.query(Faq).order_by(Faq.id).all()
-    categories = db.query(FaqCategoria).order_by(FaqCategoria.id).all()
+    items, categories = services.faq.listar_faqs(db)
     return render(request, "shared/faq.html", user=user, db=db, items=items, categories=categories)
 
 
 @admin_faq_router.get("")
 def faq_admin(request: Request, user: User = Depends(requiere_roles("coordinacion")), db: Session = Depends(get_db)):
-    items = db.query(Faq).order_by(Faq.id).all()
-    categories = db.query(FaqCategoria).order_by(FaqCategoria.id).all()
+    items, categories = services.faq.listar_faqs(db)
     return render(request, "admin/faq.html", user=user, db=db, items=items, categories=categories)
 
 
@@ -37,30 +36,13 @@ def faq_add(
     user: User = Depends(requiere_roles("coordinacion")),
     db: Session = Depends(get_db),
 ):
-    nombre_categoria = categoria.strip()
-    if not nombre_categoria or len(nombre_categoria) > 100:
+    try:
+        services.faq.agregar_faq(db, pregunta, respuesta, categoria, tags)
+    except services.faq.FaqError as exc:
         return redirect_to(
             request, "faq_admin",
-            query_params={"err": "La categoría debe tener entre 1 y 100 caracteres."},
+            query_params={"err": str(exc)},
         )
-    categoria = (
-        db.query(FaqCategoria)
-        .filter(FaqCategoria.nombre == nombre_categoria)
-        .first()
-    )
-    if categoria is None:
-        categoria = FaqCategoria(nombre=nombre_categoria)
-        db.add(categoria)
-        db.flush()
-    db.add(
-        Faq(
-            pregunta=pregunta.strip(),
-            respuesta=respuesta.strip(),
-            categoria_id=categoria.id,
-            tags=", ".join(dict.fromkeys(tag.strip() for tag in tags.split(",") if tag.strip())),
-        )
-    )
-    db.commit()
     return redirect_to(
         request, "faq_admin",
         query_params={"msg": "Pregunta agregada."},
@@ -78,39 +60,14 @@ def faq_update(
     user: User = Depends(requiere_roles("coordinacion")),
     db: Session = Depends(get_db),
 ):
-    item = db.get(Faq, faq_id)
-    if item is None:
-        return redirect_to(
-            request, "faq_admin",
-            query_params={"err": "Pregunta frecuente no encontrada."},
+    try:
+        services.faq.actualizar_faq(
+            db, faq_id, pregunta, respuesta, categoria_id, tags
         )
-
-    pregunta = pregunta.strip()
-    respuesta = respuesta.strip()
-    if not pregunta or not respuesta:
+    except services.faq.FaqError as exc:
         return redirect_to(
-            request, "faq_admin",
-            query_params={"err": "Pregunta y respuesta son obligatorias."},
+            request, "faq_admin", query_params={"err": str(exc)}
         )
-    categoria_id = categoria_id.strip()
-    categoria = None
-    if categoria_id:
-        if not categoria_id.isdecimal():
-            return redirect_to(
-                request, "faq_admin",
-                query_params={"err": "Seleccioná una categoría válida."},
-            )
-        categoria = db.get(FaqCategoria, int(categoria_id))
-        if categoria is None:
-            return redirect_to(
-                request, "faq_admin",
-                query_params={"err": "Seleccioná una categoría válida."},
-            )
-    item.pregunta = pregunta
-    item.respuesta = respuesta
-    item.categoria_id = categoria.id if categoria else None
-    item.tags = ", ".join(dict.fromkeys(tag.strip() for tag in tags.split(",") if tag.strip()))
-    db.commit()
     return redirect_to(request, "faq_admin", query_params={"msg": "Pregunta actualizada."})
 
 
@@ -121,18 +78,13 @@ def faq_categoria_delete(
     user: User = Depends(requiere_roles("coordinacion")),
     db: Session = Depends(get_db),
 ):
-    categoria = db.get(FaqCategoria, categoria_id)
-    if categoria is None:
+    try:
+        services.faq.eliminar_categoria(db, categoria_id)
+    except services.faq.FaqError as exc:
         return redirect_to(
             request, "faq_admin",
-            query_params={"err": "Categoría no encontrada."},
+            query_params={"err": str(exc)},
         )
-    db.query(Faq).filter(Faq.categoria_id == categoria.id).update(
-        {Faq.categoria_id: None},
-        synchronize_session=False,
-    )
-    db.delete(categoria)
-    db.commit()
     return redirect_to(request, "faq_admin", query_params={"msg": "Categoría eliminada."})
 
 
@@ -144,30 +96,13 @@ def faq_categoria_update(
     user: User = Depends(requiere_roles("coordinacion")),
     db: Session = Depends(get_db),
 ):
-    categoria = db.get(FaqCategoria, categoria_id)
-    if categoria is None:
+    try:
+        services.faq.actualizar_categoria(db, categoria_id, nombre)
+    except services.faq.FaqError as exc:
         return redirect_to(
             request, "faq_admin",
-            query_params={"err": "Categoría no encontrada."},
+            query_params={"err": str(exc)},
         )
-    nombre = nombre.strip()
-    if not nombre or len(nombre) > 100:
-        return redirect_to(
-            request, "faq_admin",
-            query_params={"err": "La categoría debe tener entre 1 y 100 caracteres."},
-        )
-    duplicate = (
-        db.query(FaqCategoria)
-        .filter(FaqCategoria.nombre == nombre, FaqCategoria.id != categoria.id)
-        .first()
-    )
-    if duplicate:
-        return redirect_to(
-            request, "faq_admin",
-            query_params={"err": "Esa categoría ya existe."},
-        )
-    categoria.nombre = nombre
-    db.commit()
     return redirect_to(request, "faq_admin", query_params={"msg": "Categoría actualizada."})
 
 
@@ -180,37 +115,16 @@ def faq_contacto(
     user: User = Depends(requiere_roles("estudiante")),
     db: Session = Depends(get_db),
 ):
-    cuerpo = cuerpo.strip()
-    busqueda = busqueda.strip()
-    categoria = db.get(FaqCategoria, categoria_id)
-    if not busqueda or categoria is None or not cuerpo:
+    try:
+        services.faq.enviar_contacto(
+            db, user.id, categoria_id, cuerpo, busqueda
+        )
+    except services.faq.FaqError as exc:
         return redirect_to(
             request, "faq_list",
-            query_params={"err": "Buscá primero en las preguntas frecuentes, elegí un tema e ingresá un mensaje."},
+            query_params={"err": str(exc)},
         )
 
-    coordinadores = (
-        db.query(User)
-        .filter(User.rol == ROL_COORDINACION)
-        .order_by(User.id)
-        .all()
-    )
-    if not coordinadores:
-        return redirect_to(
-            request, "faq_list",
-            query_params={"err": "No hay cuentas de coordinación disponibles para recibir mensajes."},
-        )
-
-    db.add_all(
-        Mensaje(
-            remitente_id=user.id,
-            destinatario_id=coordinador.id,
-            asunto=categoria.nombre,
-            cuerpo=cuerpo,
-        )
-        for coordinador in coordinadores
-    )
-    db.commit()
     return redirect_to(
         request, "faq_list",
         query_params={"msg": "Tu mensaje fue enviado a coordinación."},
@@ -224,10 +138,7 @@ def faq_delete(
     user: User = Depends(requiere_roles("coordinacion")),
     db: Session = Depends(get_db),
 ):
-    item = db.get(Faq, faq_id)
-    if item:
-        db.delete(item)
-        db.commit()
+    services.faq.eliminar_faq(db, faq_id)
     return redirect_to(
         request, "faq_admin",
         query_params={"msg": "Pregunta eliminada."},

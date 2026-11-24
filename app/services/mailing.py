@@ -1,4 +1,4 @@
-"""Email backend: real SMTP when configured, otherwise log to stdout (MVP-safe)."""
+"""Email delivery through SMTP or development-mode logging."""
 from __future__ import annotations
 
 import asyncio
@@ -6,12 +6,9 @@ import logging
 import smtplib
 from email.message import EmailMessage
 
-from fastapi import Depends
-from sqlalchemy.orm import Session
-
 from app import services
 from app.config import settings
-from app.database import SessionLocal, get_db
+from app.database import SessionLocal
 
 logger = logging.getLogger("habitar.email")
 
@@ -23,13 +20,8 @@ def send_email(
     *,
     attachments: list[tuple[str, bytes, str]] | None = None,
 ) -> bool:
-    print(settings.ENVIRONMENT)
     if settings.ENVIRONMENT == "development":
-        print(
-            f"[DEV EMAIL]\nTo: {to}\nSubject: {subject}\n"
-            f"Attachments: {len(attachments or [])}\n---\n{body}\n---",
-            flush=True,
-        )
+        logger.info("EMAIL (console backend) -> %s | %s", to, subject)
         return True
 
     if not settings.SMTP_HOST:
@@ -63,29 +55,33 @@ def send_email(
 
 def enviar_mails_verificacion(contenido:list[dict]) -> None:
     for usuario in contenido:
-        cuerpo = f"Hola {usuario['nombre']} {usuario['apellido']},\ningresá a {settings.DOMINIO} con tu dirección de correo {usuario['email']} y contraseña {usuario['password_temporal']}"
+        acceso = (
+            f"ingresá a {settings.PUBLIC_BASE_URL.rstrip('/')}"
+            if settings.PUBLIC_BASE_URL
+            else "ingresá al sistema"
+        )
+        cuerpo = (
+            f"Hola {usuario['nombre']} {usuario['apellido']},\n{acceso} "
+            f"con tu dirección de correo {usuario['email']} y contraseña "
+            f"{usuario['password_temporal']}"
+        )
         send_email(
-            to = usuario['email'],
-            subject = 'HABITAR DIGITAL - Alta de usuario',
-            body = cuerpo
+            to=usuario["email"],
+            subject="HABITAR DIGITAL - Alta de usuario",
+            body=cuerpo,
         )
-        
+
+
+def _reenviar_credenciales(user_id: int) -> None:
+    with SessionLocal() as db:
+        payload = services.identity.regenerar_credenciales_usuario(db, user_id)
+    enviar_mails_verificacion([payload])
+    logger.info("Credenciales regeneradas y enviadas para user_id=%s", user_id)
+
+
 async def reenviar_credenciales_async(user_id: int) -> None:
-    """Regenera la contraseña de un usuario y reenvía sus credenciales de forma asíncrona."""
-    db = SessionLocal()
+    """Regenera y reenvía credenciales sin reutilizar sesiones entre hilos."""
     try:
-        payload = await asyncio.to_thread(
-            services.identity.regenerar_credenciales_usuario,
-            db,
-            user_id,
-        )
-        await asyncio.to_thread(
-            enviar_mails_verificacion,
-            [payload],
-        )
-        logger.info("Credenciales regeneradas y enviadas para user_id=%s", user_id)
+        await asyncio.to_thread(_reenviar_credenciales, user_id)
     except Exception:
         logger.exception("Error al regenerar o reenviar credenciales para user_id=%s", user_id)
-        db.rollback()
-    finally:
-        db.close()

@@ -10,9 +10,27 @@ from app.models import (
     Mensaje,
     MensajeLectura,
     Persona,
+    Inscripcion,
+    INSCRIPCION_ALTA,
     ROL_ESTUDIANTE,
     User,
 )
+
+
+class RecipientSelectionError(Exception):
+    """Expected invalid or empty recipient selection."""
+
+
+class RecipientSelectionRequiredError(RecipientSelectionError):
+    pass
+
+
+class InvalidRecipientError(RecipientSelectionError):
+    pass
+
+
+class NoRecipientsFoundError(RecipientSelectionError):
+    pass
 
 
 @dataclass(frozen=True)
@@ -63,6 +81,108 @@ def coordination_compose_context(
         consultas_no_leidas=consultas_no_leidas,
         respuestas_por_mensaje=respuestas_por_mensaje,
     )
+
+
+def enviar_mensaje_coordinacion(
+    db: Session,
+    remitente_id: int,
+    asunto: str,
+    cuerpo: str,
+    *,
+    enviar_a_todos: bool,
+    destinatarios_seleccionados: list[str],
+) -> str:
+    if enviar_a_todos:
+        db.add(
+            Mensaje(
+                remitente_id=remitente_id,
+                destinatario_id=None,
+                asunto=asunto,
+                cuerpo=cuerpo,
+            )
+        )
+        destino_texto = "todos los estudiantes"
+    else:
+        if not destinatarios_seleccionados:
+            raise RecipientSelectionRequiredError(
+                "Seleccioná al menos un estudiante, carrera o actividad."
+            )
+
+        try:
+            recipient_ids = _resolver_destinatarios(
+                db, destinatarios_seleccionados
+            )
+        except ValueError:
+            raise InvalidRecipientError("Destinatario inválido.") from None
+
+        if not recipient_ids:
+            raise NoRecipientsFoundError(
+                "La selección no tiene estudiantes destinatarios."
+            )
+
+        db.add_all(
+            Mensaje(
+                remitente_id=remitente_id,
+                destinatario_id=recipient_id,
+                asunto=asunto,
+                cuerpo=cuerpo,
+            )
+            for recipient_id in sorted(recipient_ids)
+        )
+        destino_texto = f"{len(recipient_ids)} estudiante(s) seleccionados"
+
+    db.commit()
+    return destino_texto
+
+
+def _resolver_destinatarios(db: Session, selections: list[str]) -> set[int]:
+    recipient_ids: set[int] = set()
+    for selection in selections:
+        kind, raw_id = selection.split("_", 1)
+        selected_id = int(raw_id)
+        if kind == "user":
+            student_id = (
+                db.query(User.id)
+                .join(Estudiante, Estudiante.user_id == User.id)
+                .filter(User.id == selected_id, User.rol == ROL_ESTUDIANTE)
+                .scalar()
+            )
+            if student_id is None:
+                raise ValueError
+            recipient_ids.add(student_id)
+        elif kind == "carrera":
+            carrera = db.get(Carrera, selected_id)
+            if carrera is None:
+                raise ValueError
+            career_students = (
+                db.query(User.id)
+                .join(Estudiante, Estudiante.user_id == User.id)
+                .filter(
+                    User.rol == ROL_ESTUDIANTE,
+                    Estudiante.carrera_id == selected_id,
+                )
+                .all()
+            )
+            recipient_ids.update(row[0] for row in career_students)
+        elif kind == "act":
+            actividad = db.get(Actividad, selected_id)
+            if actividad is None:
+                raise ValueError
+            activity_students = (
+                db.query(Inscripcion.user_id)
+                .join(User, User.id == Inscripcion.user_id)
+                .join(Estudiante, Estudiante.user_id == User.id)
+                .filter(
+                    Inscripcion.actividad_id == selected_id,
+                    Inscripcion.estado == INSCRIPCION_ALTA,
+                    User.rol == ROL_ESTUDIANTE,
+                )
+                .all()
+            )
+            recipient_ids.update(row[0] for row in activity_students)
+        else:
+            raise ValueError
+    return recipient_ids
 
 
 def inbox(db: Session, user: User) -> list[Mensaje]:

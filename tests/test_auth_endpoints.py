@@ -94,7 +94,7 @@ def test_password_reset_sends_code_and_changes_password(
     assert subject == "Restablecer contraseña - Módulo Habitar"
     code = body.split("Tu código para restablecer la contraseña es: ", 1)[1].split()[0]
     assert len(code) == 6 and code.isdigit()
-    assert code in caplog.text
+    assert code not in caplog.text
 
     invalid_password = client.post(
         "/recuperar-contrasena",

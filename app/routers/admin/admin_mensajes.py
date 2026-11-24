@@ -2,8 +2,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Actividad, Carrera, Estudiante, Inscripcion, Mensaje, ROL_ESTUDIANTE, User
-from app.models.enums import INSCRIPCION_ALTA
+from app.models import Mensaje, ROL_ESTUDIANTE, User
 from app.security import REQUIERE_ADMIN
 from app.services import mensajes
 from app.templating import redirect_to, render
@@ -105,95 +104,22 @@ def enviar_mensaje(
             error="Asunto obligatorio (máximo 200 caracteres) y mensaje obligatorio.",
         )
 
-    if enviar_a_todos:
-        db.add(
-            Mensaje(
-                remitente_id=user.id,
-                destinatario_id=None,
-                asunto=asunto,
-                cuerpo=cuerpo,
-            )
+    try:
+        destino_texto = mensajes.enviar_mensaje_coordinacion(
+            db,
+            user.id,
+            asunto,
+            cuerpo,
+            enviar_a_todos=enviar_a_todos,
+            destinatarios_seleccionados=destinatarios_seleccionados,
         )
-        destino_texto = "todos los estudiantes"
-    else:
-        if not destinatarios_seleccionados:
-            return _compose_page(
-                request,
-                user,
-                db,
-                error="Seleccioná al menos un estudiante, carrera o actividad.",
-            )
+    except mensajes.RecipientSelectionRequiredError as exc:
+        return _compose_page(request, user, db, error=str(exc))
+    except mensajes.NoRecipientsFoundError as exc:
+        return _compose_page(request, user, db, error=str(exc))
+    except mensajes.InvalidRecipientError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
 
-        recipient_ids: set[int] = set()
-        try:
-            for selection in destinatarios_seleccionados:
-                kind, raw_id = selection.split("_", 1)
-                selected_id = int(raw_id)
-                if kind == "user":
-                    student_id = (
-                        db.query(User.id)
-                        .join(Estudiante, Estudiante.user_id == User.id)
-                        .filter(User.id == selected_id, User.rol == ROL_ESTUDIANTE)
-                        .scalar()
-                    )
-                    if student_id is None:
-                        raise ValueError
-                    recipient_ids.add(student_id)
-                elif kind == "carrera":
-                    carrera = db.get(Carrera, selected_id)
-                    if carrera is None:
-                        raise ValueError
-                    career_students = (
-                        db.query(User.id)
-                        .join(Estudiante, Estudiante.user_id == User.id)
-                        .filter(
-                            User.rol == ROL_ESTUDIANTE,
-                            Estudiante.carrera_id == selected_id,
-                        )
-                        .all()
-                    )
-                    recipient_ids.update(row[0] for row in career_students)
-                elif kind == "act":
-                    actividad = db.get(Actividad, selected_id)
-                    if actividad is None:
-                        raise ValueError
-                    activity_students = (
-                        db.query(Inscripcion.user_id)
-                        .join(User, User.id == Inscripcion.user_id)
-                        .join(Estudiante, Estudiante.user_id == User.id)
-                        .filter(
-                            Inscripcion.actividad_id == selected_id,
-                            Inscripcion.estado == INSCRIPCION_ALTA,
-                            User.rol == ROL_ESTUDIANTE,
-                        )
-                        .all()
-                    )
-                    recipient_ids.update(row[0] for row in activity_students)
-                else:
-                    raise ValueError
-        except ValueError:
-            raise HTTPException(status_code=422, detail="Destinatario inválido.") from None
-
-        if not recipient_ids:
-            return _compose_page(
-                request,
-                user,
-                db,
-                error="La selección no tiene estudiantes destinatarios.",
-            )
-
-        db.add_all(
-            Mensaje(
-                remitente_id=user.id,
-                destinatario_id=recipient_id,
-                asunto=asunto,
-                cuerpo=cuerpo,
-            )
-            for recipient_id in sorted(recipient_ids)
-        )
-        destino_texto = f"{len(recipient_ids)} estudiante(s) seleccionados"
-
-    db.commit()
     return redirect_to(
         request,
         "admin_mensajes",

@@ -33,6 +33,7 @@ from app.services.consultas_comunes import is_enrolled
 from app.services.exceptions import AsistenciaError
 from app.services.mailing import send_email
 from app.services.credits import resolver_creditos
+from app.services.parsing import to_utc_datetime
 
 
 def qr_data_uri(text: str) -> str:
@@ -157,13 +158,6 @@ def ventana_asistencia_abierta(
 
 
 
-def _normalizar_utc(dt: datetime) -> datetime:
-    """Asegura que la fecha tenga zona horaria UTC."""
-    if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
-
-
 def _obtener_actividades_candidatas(db: Session, current_time: datetime) -> list:
     """Obtiene las actividades publicadas y no finalizadas."""
     stmt = (
@@ -176,7 +170,7 @@ def _obtener_actividades_candidatas(db: Session, current_time: datetime) -> list
 
 def _esta_en_ventana_cierre(actividad:Actividad, current_time: datetime) -> bool:
     """Verifica si la actividad está dentro del cierre configurado."""
-    start = _normalizar_utc(actividad.fecha_inicio)
+    start = to_utc_datetime(actividad.fecha_inicio)
     return start <= current_time + timedelta(
         hours=settings.CIERRE_INSCRIPCIONES_HORAS
     )
@@ -276,7 +270,7 @@ def procesar_mails_actividades_cerradas(
 
     con el listado de inscriptos y el código de asistencia. Devuelve la cantidad de correos enviados.
     """
-    current_time = _normalizar_utc(now or _now())
+    current_time = to_utc_datetime(now or _now())
     actividades = _obtener_actividades_candidatas(db, current_time)
     
     delivered = 0

@@ -4,6 +4,7 @@ from app.services import asistencia
 from app.services import carreras
 from app.services import credits
 from app.services import encuestas
+from app.services import faq
 from app.services import identity
 from app.services import inscripcion
 from app.services import consultas_comunes
@@ -16,6 +17,7 @@ __all__ = [
     "carreras",
     "credits",
     "encuestas",
+    "faq",
     "identity",
     "inscripcion",
     "consultas_comunes",
