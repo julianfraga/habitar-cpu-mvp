@@ -10,7 +10,7 @@
   {% if err %}
     <div role="alert" class="mb-4 radius-control surface-danger-soft px-4 py-2 type-body-small text-danger-contrast">{{ err }}</div>
   {% endif %}
-  <form method="post" action="{{ url_for('survey_submit', actividad_id=a.id).path }}" class="space-y-4">
+  <form method="post" action="{{ url_for('enviar_encuesta', actividad_id=a.id) }}" class="space-y-4">
     <div>
       <label class="block type-body-small weight-medium mb-2">Tu valoración</label>
       <div class="flex gap-2" id="stars">

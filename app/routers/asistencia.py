@@ -17,8 +17,11 @@ from app.models import (
     User,
     VentanaAsistencia,
 )
+from app.models.docente import Docente
+from app.models.enums import ROL_COORDINACION
 from app.security import requiere_roles
 from app import services
+from app.services.encuestas import AsistenciaError, EncuestaNoRequeridaError
 from app.templating import redirect_to, render
 from app.schemas.forms import RespuestaEncuestaForm
 
@@ -184,37 +187,28 @@ def survey_form(
 
 
 @router.post("/actividades/{actividad_id}/encuesta")
-def survey_submit(
+def enviar_encuesta(
     request: Request,
     actividad_id: int,
     form: Annotated[RespuestaEncuestaForm, Form()],
     user: User = Depends(requiere_roles("estudiante")),
     db: Session = Depends(get_db),
 ):
-    actividad = db.get(Actividad, actividad_id)
-    if actividad is None or not actividad.encuesta_obligatoria:
+    try:
+        puntos_acreditados = services.encuestas.procesar_envio_encuesta(
+            db=db,
+            actividad_id=actividad_id,
+            user_id=user.id,
+            form_respuestas=form.respuestas,
+            form_rating=form.rating
+        )
+
+    except EncuestaNoRequeridaError:
         return redirect_to(request, "home")
-    attended = (
-        db.query(Asistencia)
-        .filter(Asistencia.actividad_id == actividad_id, Asistencia.user_id == user.id)
-        .first()
-    )
-    if not attended:
+    except AsistenciaError:
         return redirect_to(
             request, "home",
             query_params={"err": "No podés responder esta encuesta."},
-        )
-    existing = (
-        db.query(RespuestaEncuesta)
-        .filter(
-            RespuestaEncuesta.actividad_id == actividad_id,
-            RespuestaEncuesta.estudiante_id == user.id,
-        )
-        .first()
-    )
-    try:
-        respuestas = services.encuestas.preparar_respuestas(
-            actividad, form.respuestas
         )
     except ValueError as exc:
         return redirect_to(
@@ -223,48 +217,16 @@ def survey_submit(
             actividad_id=actividad_id,
             query_params={"err": str(exc)},
         )
-    rating = max(1, min(5, form.rating))
-    if existing:
-        existing.rating = rating
-        existing.respuestas = respuestas
-    else:
-        db.add(
-            RespuestaEncuesta(
-                actividad_id=actividad_id,
-                estudiante_id=user.id,
-                rating=rating,
-                respuestas=respuestas,
-            )
-        )
-        try:
-            db.flush()
-        except IntegrityError:
-            # Concurrent double-submit: a row was inserted between our check and commit.
-            db.rollback()
-            row = (
-                db.query(RespuestaEncuesta)
-                .filter(
-                    RespuestaEncuesta.actividad_id == actividad_id,
-                    RespuestaEncuesta.estudiante_id == user.id,
-                )
-                .first()
-            )
-            if row is None:
-                raise
-            row.rating = rating
-            row.respuestas = respuestas
-    credited = services.asistencia.acreditar_creditos_pendientes(
-        db, actividad_id, user.id
+    
+    msg = (
+        f"¡Gracias por tu opinión! Se acreditaron {puntos_acreditados:g} créditos."
+        if puntos_acreditados
+        else "¡Gracias por tu opinión!"
     )
-    db.commit()
     return redirect_to(
         request, "home",
         query_params={
-            "msg": (
-                f"¡Gracias por tu opinión! Se acreditaron {credited:g} créditos."
-                if credited
-                else "¡Gracias por tu opinión!"
-            )
+            "msg": msg
         },
     )
 

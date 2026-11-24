@@ -4,6 +4,8 @@ class BusinessError(Exception):
 class EncuestaNoRequeridaError(BusinessError):
     pass
 
+class EncuestaPendienteError(BusinessError):
+    pass
 class AsistenciaError(BusinessError):
     pass
 

@@ -52,6 +52,31 @@ def puede_gestionar_actividad(actividad: Actividad, user: User) -> bool:
         and any(docente.id == user.docente_id for docente in actividad.docentes)
     )
         
+    
+def _acreditar_creditos(
+    db: Session, actividad_id: int, user_id: int, cantidad: Decimal
+) -> bool:
+    '''Comprueba si el estudiante ya tiene acreditados los créditos de la 
+    actividad y, si no, si ha completado la encuesta los acredita.
+    '''
+    from app.services.encuestas import estudiante_completo_encuesta
+    asistencia = (
+        db.query(Asistencia)
+        .filter(
+            Asistencia.actividad_id == actividad_id,
+            Asistencia.user_id == user_id,
+        )
+        .one_or_none()
+    )
+    if asistencia is None:
+        raise AsistenciaError("No se encontró la asistencia para acreditar.")
+    
+    # validar estado y early return si ya están acreditados
+    if asistencia.estado_creditos == ESTADO_CREDITOS_ACREDITADO:
+        return True
+    
+    if asistencia.estado_creditos != ESTADO_CREDITOS_PENDIENTE_ENCUESTA:
+        raise AsistenciaError("La asistencia tiene un estado de créditos inválido.")
 
 
 

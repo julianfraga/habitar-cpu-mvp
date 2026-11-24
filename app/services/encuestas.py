@@ -1,9 +1,13 @@
 """Survey completion checks used by post-activity credit awards."""
 from __future__ import annotations
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import Actividad, RespuestaEncuesta
+from app.models.asistencia import Asistencia
+
+from app.services.exceptions import AsistenciaError, EncuestaNoRequeridaError
 
 
 def preparar_respuestas(
@@ -38,3 +42,57 @@ def estudiante_completo_encuesta(
         .first()
         is not None
     )
+
+def procesar_envio_encuesta(
+        db:Session,
+        actividad_id: int,
+        user_id:int,
+        form_respuestas:list[str],
+        form_rating:int,
+    ):
+    from app.services.asistencia import acreditar_creditos_pendientes
+    actividad = db.get(Actividad, actividad_id)
+    if actividad is None or not actividad.encuesta_obligatoria:
+        raise EncuestaNoRequeridaError()
+    
+    usuario_asistio = (
+        db.query(Asistencia)
+        .filter(Asistencia.actividad_id == actividad_id, Asistencia.user_id == user_id)
+        .first()
+    )
+    if not usuario_asistio:
+        raise AsistenciaError("No podés responder esta encuesta.")
+    
+    respuestas = preparar_respuestas(actividad, form_respuestas)
+    rating = max(1, min(5, form_rating))
+    db.add(
+        RespuestaEncuesta(
+            actividad_id=actividad_id,
+            estudiante_id=user_id,
+            rating=rating,
+            respuestas=respuestas,
+        )
+    )
+    try:
+        db.flush()
+    except IntegrityError:
+        # Concurrent double-submit: a row was inserted between our check and commit.
+        db.rollback()
+        row = (
+            db.query(RespuestaEncuesta)
+            .filter(
+                RespuestaEncuesta.actividad_id == actividad_id,
+                RespuestaEncuesta.estudiante_id == user_id,
+            )
+            .first()
+        )
+        if row is None:
+            raise
+        row.rating = rating
+        row.respuestas = respuestas
+    
+    puntos_acreditados = acreditar_creditos_pendientes(
+        db, actividad_id, user_id
+    )
+    db.commit()
+    return puntos_acreditados
