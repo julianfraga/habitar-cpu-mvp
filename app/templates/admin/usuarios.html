@@ -72,22 +72,32 @@
         </form>
       </div>
 
-      <form data-credit-form
-            data-endpoint="{{ url_for('actualizar_creditos_requeridos', estudiante_id=estudiante.id).path }}"
-            class="mt-4 pt-4 border-top border-subtle flex flex-col sm:flex-row sm:items-end gap-3">
-        <div>
-          <label for="creditos-{{ estudiante.id }}" class="block type-caption weight-medium text-secondary mb-1">
-            Créditos requeridos
-          </label>
-          <input id="creditos-{{ estudiante.id }}" name="creditos_requeridos" type="number" min="0.5" step="0.5"
-                 value="{{ estudiante.estudiante.creditos_requeridos }}" required
-                 class="w-full sm:w-40 border-width border-field radius-control px-3 py-2 type-body-small focus-no-outline focus:focus-ring-width focus-ring-brand">
-        </div>
-        <button type="submit" class="surface-brand surface-brand-hover text-on-contrast radius-control px-4 py-2 type-body-small weight-medium">
-          Guardar créditos
-        </button>
-        <p data-credit-status role="status" aria-live="polite" class="type-body-small text-muted"></p>
-      </form>
+      <div class="mt-4 pt-4 border-top border-subtle flex flex-col sm:flex-row sm:flex-wrap sm:items-end justify-between gap-3">
+        <form data-credit-form
+              data-endpoint="{{ url_for('actualizar_creditos_requeridos', estudiante_id=estudiante.id) }}"
+              class="flex flex-col sm:flex-row sm:items-end gap-3">
+          <div>
+            <label for="creditos-{{ estudiante.id }}" class="block type-caption weight-medium text-secondary mb-1">
+              Créditos requeridos
+            </label>
+            <input id="creditos-{{ estudiante.id }}" name="creditos_requeridos" type="number" min="0.5" step="0.5"
+                  value="{{ estudiante.estudiante.creditos_requeridos }}" required
+                  class="w-full sm:w-40 border-width border-field radius-control px-3 py-2 type-body-small focus-no-outline focus:focus-ring-width focus-ring-brand">
+          </div>
+          <button type="submit" class="surface-brand surface-brand-hover text-on-contrast radius-control px-4 py-2 type-body-small weight-medium">
+            Guardar créditos
+          </button>
+        </form>
+
+        <form method="post"
+              action="{{ request.url_for('reenviar_credenciales', estudiante_id=estudiante.id) }}"
+              onsubmit="return confirmarReenvioCredenciales()"
+              class="flex items-end gap-3">
+          <button type="submit" class="surface-danger-strong surface-danger-hover text-on-contrast radius-control px-6 py-2 type-body-small weight-medium">
+            Restablecer contraseña
+          </button>
+        </form>
+      </div>
     </article>
     {% else %}
     <p class="radius-control surface-page p-4 type-body-small text-muted">No se encontraron estudiantes.</p>
@@ -150,13 +160,17 @@
 
 {% block scripts %}
 <script>
+  function confirmarReenvioCredenciales() {
+    if (!window.confirm("¿Borrar contraseña anterior y enviar nueva contraseña por correo?")) return false;
+    return window.confirm("Confirmación final: se reemplazará la contraseña y se enviará una nueva por correo.");
+  }
+
   document.querySelectorAll("[data-credit-form]").forEach((form) => {
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const input = form.elements.creditos_requeridos;
-      const status = form.querySelector("[data-credit-status]");
+      const article = form.closest("article");
       const button = form.querySelector("button[type=submit]");
-      status.textContent = "";
       button.disabled = true;
 
       try {
@@ -175,14 +189,9 @@
               : "No se pudieron actualizar los créditos.";
           throw new Error(message);
         }
-        form.closest("article").querySelector(`[data-current-credits="${result.id}"]`).textContent =
-          result.creditos_requeridos;
-        status.textContent = "Créditos actualizados.";
-        status.className = "type-body-small text-success-strong";
+        article.querySelector(`[data-current-credits="${result.id}"]`).textContent = result.creditos_requeridos;
         window.showToast("Créditos actualizados.", "success");
       } catch (error) {
-        status.textContent = error.message;
-        status.className = "type-body-small text-danger-strong";
         window.showToast(error.message);
       } finally {
         button.disabled = false;

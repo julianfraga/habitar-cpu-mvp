@@ -119,6 +119,8 @@ def validar_email(email, existentes, seen_emails_in_file):
         return "El email está duplicado dentro del mismo archivo"
     return None
 
+def _generar_contrasena_temporal() -> str:
+    return f"{secrets.randbelow(1_000_000):06d}"
 
 def procesar_carga_masiva(
     db: Session,
@@ -170,7 +172,7 @@ def procesar_carga_masiva(
             continue
 
         seen_emails_in_file.add(email)
-        contrasena_temporal = f"{secrets.randbelow(1_000_000):06d}"
+        contrasena_temporal = _generar_contrasena_temporal() 
 
         user = User(
             persona=Persona(email=email, nombre=nombre, apellido=apellido),
@@ -195,4 +197,26 @@ def procesar_carga_masiva(
         "usuarios_creados": usuarios_a_crear,
         "notificaciones_mail": notificaciones_mail,
         "errores": errores,
+    }
+
+def regenerar_credenciales_usuario(db: Session, user_id: int) -> dict[str, str]:
+    """Busca al usuario, regenera su clave temporal en DB y devuelve datos para el mail."""
+    usuario = db.query(User).filter(User.id == user_id).first()
+    if usuario is None:
+        raise ValueError(f"No se encontró el usuario con id={user_id}.")
+
+    nueva_password = _generar_contrasena_temporal()
+    usuario.pw_hash = hash_password(nueva_password)
+    if hasattr(usuario, "debe_cambiar_pw"):
+        usuario.debe_cambiar_pw = True
+
+    db.add(usuario)
+    db.commit()
+    db.refresh(usuario)
+
+    return {
+        "usuario": usuario,
+        "apellido": usuario.apellido,
+        "email": usuario.email,
+        "password_temporal": nueva_password,
     }

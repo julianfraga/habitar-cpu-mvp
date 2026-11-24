@@ -165,13 +165,34 @@ def actualizar_creditos_requeridos(
         "creditos_requeridos": float(estudiante.estudiante.creditos_requeridos),
     }
 
+
+
+
 @router.post("/{estudiante_id}/reenviar_credenciales")
-def reenviar_credenciales(
+async def reenviar_credenciales(
     estudiante_id: int,
-    payload: CreditosRequeridosUpdate,
-    _user: User = Depends(REQUIERE_ADMIN),
+    request: Request,
+    background_tasks: BackgroundTasks,
+    user: User = Depends(REQUIERE_ADMIN),
     db: Session = Depends(get_db),
 ):
-    estudiante = db.get(User, estudiante_id)
-    if estudiante is None or estudiante.rol != ROL_ESTUDIANTE or estudiante.estudiante is None:
-        raise HTTPException(status_code=404, detail="Estudiante no encontrado.")
+    estudiante = db.query(User).filter(User.id == estudiante_id).first()
+    if estudiante is None:
+        return redirect_to(
+            request,
+            "buscar_usuarios",  # ajustá al nombre del endpoint de tu buscador
+            query_params={"err": "No se encontró el usuario seleccionado."},
+        )
+
+    background_tasks.add_task(
+        services.mailing.reenviar_credenciales_async,
+        user_id=estudiante.id,
+    )
+
+    return redirect_to(
+        request,
+        "buscar_usuarios",
+        query_params={
+            "msg": f"Se regeneró y puso en cola el reenvío de credenciales para {estudiante.email}."
+        },
+    )

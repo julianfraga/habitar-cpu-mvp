@@ -1,11 +1,17 @@
 """Email backend: real SMTP when configured, otherwise log to stdout (MVP-safe)."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import smtplib
 from email.message import EmailMessage
 
+from fastapi import Depends
+from sqlalchemy.orm import Session
+
+from app import services
 from app.config import settings
+from app.database import SessionLocal, get_db
 
 logger = logging.getLogger("habitar.email")
 
@@ -57,9 +63,29 @@ def send_email(
 
 def enviar_mails_verificacion(contenido:list[dict]) -> None:
     for usuario in contenido:
-        cuerpo = f"Hola {usuario['nombre']} {usuario['apellido']},\ningresá a habitardigital.com con tu dirección de correo {usuario['email']} y contraseña {usuario['password_temporal']}"
+        cuerpo = f"Hola {usuario['nombre']} {usuario['apellido']},\ningresá a {settings.DOMINIO} con tu dirección de correo {usuario['email']} y contraseña {usuario['password_temporal']}"
         send_email(
             to = usuario['email'],
             subject = 'HABITAR DIGITAL - Alta de usuario',
             body = cuerpo
         )
+        
+async def reenviar_credenciales_async(user_id: int) -> None:
+    """Regenera la contraseña de un usuario y reenvía sus credenciales de forma asíncrona."""
+    db = SessionLocal()
+    try:
+        payload = await asyncio.to_thread(
+            services.identity.regenerar_credenciales_usuario,
+            db,
+            user_id,
+        )
+        await asyncio.to_thread(
+            enviar_mails_verificacion,
+            [payload],
+        )
+        logger.info("Credenciales regeneradas y enviadas para user_id=%s", user_id)
+    except Exception:
+        logger.exception("Error al regenerar o reenviar credenciales para user_id=%s", user_id)
+        db.rollback()
+    finally:
+        db.close()
