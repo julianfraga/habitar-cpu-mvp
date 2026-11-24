@@ -28,6 +28,7 @@ from app.services.parsing import (
     formatear_duracion,
     parse_intervalo_tiempo,
     to_local_datetime,
+    to_utc_datetime,
 )
 from .carreras import get_carreras_desde_dropdown
 
@@ -62,8 +63,8 @@ def clasificar_cambio_fecha(
     *,
     fecha_modificacion: datetime | None = None,
 ) -> str:
-    fecha_vieja = to_local_datetime(actividad.fecha_inicio).astimezone(timezone.utc)
-    fecha_nueva_utc = fecha_nueva.astimezone(timezone.utc)
+    fecha_vieja = to_utc_datetime(actividad.fecha_inicio)
+    fecha_nueva_utc = to_utc_datetime(fecha_nueva)
     modificada = fecha_modificacion or datetime.now(timezone.utc)
     if modificada.tzinfo is None:
         modificada = modificada.replace(tzinfo=timezone.utc)

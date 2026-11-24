@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from starlette.templating import _TemplateResponse
 
@@ -75,7 +75,12 @@ def actividad_detail(
     db: Session = Depends(get_db),
 ):
     actividad = services.actividades.get(db, actividad_id)
-    if actividad is None or actividad.estado != "publicada":
+    if actividad is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Actividad no encontrada",
+        )
+    if actividad.estado != "publicada":
         return redirect_to(
             request, "list_actividades",
             query_params={"err": "La actividad no está disponible."},

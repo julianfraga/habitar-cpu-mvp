@@ -94,7 +94,9 @@ def test_student_contact_is_delivered_to_each_coordinator_and_displayed(
     coordinator_client = _client(db_session)
     try:
         assert _login(coordinator_client, coordinators[0]).status_code == 303
-        inbox = coordinator_client.get("/admin/mensajes")
+        inbox = coordinator_client.get(
+            "/notificaciones", params={"tab": "mensajes"}
+        )
         assert inbox.status_code == 200
         print(inbox.text)
         assert "No encontré cómo anotarme." in inbox.text

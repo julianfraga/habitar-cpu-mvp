@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -46,15 +46,9 @@ def admin_asistencia(
 ) -> Response:
     actividad = services.actividades.get(db, actividad_id)
     if actividad is None:
-        return render(
-            request,
-            "admin/asistencia.html",
-            user=user,
-            db=db,
-            a=None,
-            inscriptos=[],
-            present=set(),
-            error="Actividad no encontrada.",
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Actividad no encontrada",
         )
     return _render_asistencia(request, actividad, user, db)
 
@@ -72,15 +66,9 @@ def admin_marcar_asistencia(
 ) -> Response:
     actividad = services.actividades.get(db, actividad_id)
     if actividad is None:
-        return render(
-            request,
-            "admin/asistencia.html",
-            user=user,
-            db=db,
-            a=None,
-            inscriptos=[],
-            present=set(),
-            error="Actividad no encontrada.",
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Actividad no encontrada",
         )
     try:
         credited = services.asistencia.mark_present_manual(
@@ -109,15 +97,9 @@ def admin_revocar_asistencia(
 ) -> Response:
     actividad = services.actividades.get(db, actividad_id)
     if actividad is None:
-        return render(
-            request,
-            "admin/asistencia.html",
-            user=user,
-            db=db,
-            a=None,
-            inscriptos=[],
-            present=set(),
-            error="Actividad no encontrada.",
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Actividad no encontrada",
         )
     revoked = services.asistencia.revoke_present(db, actividad_id, student_id)
     if not revoked:

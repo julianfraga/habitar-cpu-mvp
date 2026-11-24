@@ -31,7 +31,7 @@ from app.models import (
 )
 from app.config import settings
 from app.services.consultas_comunes import is_enrolled
-from app.services.exceptions import AsistenciaError
+from app.services.exceptions import ActividadNoEncontradaError, AsistenciaError
 from app.services.mailing import send_email
 from app.services.credits import resolver_creditos
 from app.services.parsing import to_utc_datetime
@@ -55,7 +55,9 @@ def actividad_gestionable(
     db: Session, actividad_id: int, user: User
 ) -> Actividad | None:
     actividad = db.get(Actividad, actividad_id)
-    if actividad is None or not puede_gestionar_actividad(actividad, user):
+    if actividad is None:
+        raise ActividadNoEncontradaError("La actividad no existe.")
+    if not puede_gestionar_actividad(actividad, user):
         return None
     return actividad
 

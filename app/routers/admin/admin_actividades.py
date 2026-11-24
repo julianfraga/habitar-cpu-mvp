@@ -228,9 +228,9 @@ def actualizar(
 def preview(request: Request, actividad_id: int, user: User = Depends(REQUIERE_ADMIN), db: Session = Depends(get_db)):
     a = services.actividades.get(db, actividad_id)
     if a is None:
-        return redirect_to(
-            request, "panel",
-            query_params={"err": "Actividad no encontrada."},
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Actividad no encontrada",
         )
     return render(request, "admin/preview.html", user=user, db=db, a=a, cupo=services.actividades.cupo_info(db, a))
 
@@ -239,9 +239,9 @@ def preview(request: Request, actividad_id: int, user: User = Depends(REQUIERE_A
 def publicar(request: Request, actividad_id: int, user: User = Depends(REQUIERE_ADMIN), db: Session = Depends(get_db)):
     a = services.actividades.get(db, actividad_id)
     if a is None:
-        return redirect_to(
-            request, "panel",
-            query_params={"err": "Actividad no encontrada."},
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Actividad no encontrada",
         )
     if a.finalizada:
         return redirect_to(
@@ -269,9 +269,9 @@ def publicar(request: Request, actividad_id: int, user: User = Depends(REQUIERE_
 def cancelar(request: Request, actividad_id: int, user: User = Depends(REQUIERE_ADMIN), db: Session = Depends(get_db)) -> RedirectResponse:
     a = services.actividades.get(db, actividad_id)
     if a is None:
-        return redirect_to(
-            request, "panel",
-            query_params={"err": "Actividad no encontrada."},
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Actividad no encontrada",
         )
     if not a.finalizada:
         services.actividades.update_estado(db, a, ESTADO_CANCELADA)
@@ -287,6 +287,11 @@ def cancelar(request: Request, actividad_id: int, user: User = Depends(REQUIERE_
     
 @router.get("/{actividad_id}/export.csv")
 def export_csv(actividad_id: int, user: User = Depends(REQUIERE_ADMIN), db: Session = Depends(get_db)):
+    if services.actividades.get(db, actividad_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Actividad no encontrada",
+        )
     df = services.inscripcion.inscriptos_dataframe(db, actividad_id)
     csv_bytes = df.to_csv(index=False).encode("utf-8-sig")
     return Response(
@@ -298,6 +303,11 @@ def export_csv(actividad_id: int, user: User = Depends(REQUIERE_ADMIN), db: Sess
 
 @router.get("/{actividad_id}/export.xlsx")
 def export_xlsx(actividad_id: int, user: User = Depends(REQUIERE_ADMIN), db: Session = Depends(get_db)):
+    if services.actividades.get(db, actividad_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Actividad no encontrada",
+        )
     df = services.inscripcion.inscriptos_dataframe(db, actividad_id)
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine="openpyxl") as writer:

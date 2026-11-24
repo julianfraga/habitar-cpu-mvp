@@ -48,14 +48,13 @@ cambios de nombres de tablas o columnas.
 - No se encontraron errores Pylance de severidad alta ni nombres indefinidos.
 - Sin cambios en contratos HTTP/HTML ni esquema de base de datos.
 
-## Validación final
+## Validación de Fase 2 (línea base)
 
 Comando: `.venv\Scripts\python.exe -m pytest -q`
 
-Resultado final: **211 passed, 9 failed, 8 warnings**. Ocho fallos ya existían en
-baseline. El noveno valida texto anterior del aviso de inscripción; se conserva el
-texto actual del worktree por decisión del usuario, aunque no coincide con esa
-expectativa de prueba.
+Resultado al cierre de Fase 2: **211 passed, 9 failed, 8 warnings**. Los nueve
+fallos se trataron como discrepancias de tests/contratos para la Fase 3; no se
+consideran el estado actual.
 
 - `testparse_duracion_rejects_invalid_format`
 - `test_finalized_activity_panel_shows_inscriptions_attendance_and_duplicate_action`
@@ -67,14 +66,32 @@ expectativa de prueba.
 - `test_clasificar_cambio_fecha_aplica_limites_inclusivos`
 - `test_resolver_carreras_ignora_valores_no_numericos`
 
-Las pruebas focalizadas de los cambios nuevos pasan. Un comando de regresión más
-amplio dio 57 passes y dos fallos conocidos: filtro/orden de mensajería y valores no
-numéricos del dropdown de carreras. `git diff --check` también pasa. Quedan warnings
-SQLAlchemy en fixtures de actividades de prueba.
+## Fase 3 — Alineación de tests y contratos
+
+**Estado: completada.**
+
+- `parse_duracion` conserva `H:MM` como formato válido; el test usa `2:1` como
+  formato inválido.
+- Se preservó el texto vigente del aviso de inscripción y se alineó su test.
+- `clasificar_cambio_fecha` normaliza ambas fechas a UTC; pasan límites inclusivos.
+- La creación sin carreras se rechaza; el formulario identifica carreras como
+  obligatorias. No se crea una actividad borrador sin asignación.
+- Las rutas de actividades inexistentes responden 404: edición, publicación,
+  asistencia, encuestas, inscripciones, analytics, exportaciones y rutas docentes.
+  Se mantienen los flujos existentes para actividades no publicadas y accesos no
+  autorizados.
+- El panel conserva «Asistencia» como acceso al listado de actividades finalizadas.
+- La bandeja de coordinación y sus pruebas usan `/notificaciones?tab=mensajes`.
+- Los IDs de carrera no numéricos se rechazan con un mensaje de validación claro.
+
+Validación final: `.venv\Scripts\python.exe -m pytest -q` — **222 passed, 8
+warnings**. `git diff --check` pasa. Los warnings restantes son `SAWarning` de
+relaciones de actividades en fixtures de prueba.
 
 ## Seguimiento posterior
 
-**Fuera de Fase 2:** acordar comportamiento esperado para los nueve tests fallidos y
-resolverlos como cambios funcionales separados. Revisar luego los avisos Pylance de
-parámetros FastAPI inyectados que el handler conserva intencionalmente por auth o
-contrato.
+**Fuera de Fase 3:** retirar por completo el estado `borrador`. Requiere revisar
+registros existentes y definir migración de datos antes de quitar el estado del
+modelo y simplificar la UI; se conserva mientras tanto para no dejar registros
+legados sin manejo. Revisar también los avisos Pylance de parámetros FastAPI
+inyectados que algunos handlers conservan intencionalmente por auth o contrato.

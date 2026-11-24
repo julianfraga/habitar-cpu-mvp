@@ -27,6 +27,9 @@ from app.services.parsing import to_utc_datetime
 class EnrollError(Exception):
     pass
 
+class ActividadNoEncontradaError(EnrollError):
+    pass
+
 def inscribir(db: Session, actividad_id: int, user_id: int) -> Actividad:
     """Atomically inscribir a user, respecting cupo. Raises EnrollError on failure."""
     # Lock the actividad row so concurrent enrolls serialise on cupo.
@@ -34,7 +37,7 @@ def inscribir(db: Session, actividad_id: int, user_id: int) -> Actividad:
         select(Actividad).where(Actividad.id == actividad_id).with_for_update()
     ).scalar_one_or_none()
     if actividad is None:
-        raise EnrollError("La actividad no existe.")
+        raise ActividadNoEncontradaError("La actividad no existe.")
     if actividad.estado != ESTADO_PUBLICADA:
         raise EnrollError("La actividad no está disponible para inscripción.")
     if actividad.inscripcion_cerrada:
@@ -93,13 +96,15 @@ def unenroll(
     *,
     now: datetime | None = None,
 ) -> bool:
+    actividad = db.get(Actividad, actividad_id)
+    if actividad is None:
+        raise ActividadNoEncontradaError("La actividad no existe.")
     enr = active_enrollment(db, actividad_id, user_id)
     if not enr:
         raise EnrollError("No estás inscripto en esta actividad.")
-    actividad = db.get(Actividad, actividad_id)
     estudiante = db.get(Estudiante, user_id)
     user = db.get(User, user_id)
-    if actividad is None or estudiante is None or user is None:
+    if estudiante is None or user is None:
         raise EnrollError("No se pudo procesar la baja del estudiante.")
     current_time = to_utc_datetime(now or datetime.now(timezone.utc))
     if to_utc_datetime(actividad.fecha_fin) <= current_time:

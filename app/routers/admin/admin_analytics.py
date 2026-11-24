@@ -1,14 +1,14 @@
 """E-10 Analytics & reports dashboard (coordination + director)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User
 from app.security import REQUIERE_ADMIN
 from app import services
-from app.templating import redirect_to, render
+from app.templating import render
 
 router = APIRouter()
 
@@ -37,9 +37,9 @@ def detalle(
 ):
     a = services.actividades.get(db, actividad_id)
     if a is None:
-        return redirect_to(
-            request, "panel",
-            query_params={"err": "Actividad no encontrada."},
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Actividad no encontrada",
         )
     return render(
         request,

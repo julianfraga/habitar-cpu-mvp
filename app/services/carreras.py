@@ -136,7 +136,10 @@ def get_carreras_desde_dropdown(carreras_input: list[str], db: Session) -> list[
     if TODAS_LAS_CARRERAS_STRING in carreras_input:
         return db.query(Carrera).all()
 
-    carreras_ids = [int(c_id) for c_id in carreras_input]
+    try:
+        carreras_ids = [int(c_id) for c_id in carreras_input]
+    except ValueError:
+        raise ValueError("Una o más carreras especificadas no son válidas.") from None
     if not carreras_ids:
         return []
 

@@ -7,7 +7,11 @@ from sqlalchemy.orm import Session
 from app.models import Actividad, RespuestaEncuesta
 from app.models.asistencia import Asistencia
 
-from app.services.exceptions import AsistenciaError, EncuestaNoRequeridaError
+from app.services.exceptions import (
+    ActividadNoEncontradaError,
+    AsistenciaError,
+    EncuestaNoRequeridaError,
+)
 
 
 def preparar_respuestas(
@@ -48,7 +52,9 @@ def formulario_estudiante(
     db: Session, actividad_id: int, user_id: int
 ) -> tuple[Actividad, RespuestaEncuesta | None] | None:
     actividad = db.get(Actividad, actividad_id)
-    if actividad is None or not actividad.encuesta_obligatoria:
+    if actividad is None:
+        raise ActividadNoEncontradaError("La actividad no existe.")
+    if not actividad.encuesta_obligatoria:
         return None
 
     asistio = (
@@ -83,7 +89,9 @@ def procesar_envio_encuesta(
     ):
     from app.services.credits import resolver_creditos
     actividad = db.get(Actividad, actividad_id)
-    if actividad is None or not actividad.encuesta_obligatoria:
+    if actividad is None:
+        raise ActividadNoEncontradaError("La actividad no existe.")
+    if not actividad.encuesta_obligatoria:
         raise EncuestaNoRequeridaError()
     
     usuario_asistio = (

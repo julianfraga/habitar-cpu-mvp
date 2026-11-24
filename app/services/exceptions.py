@@ -1,6 +1,9 @@
 class BusinessError(Exception):
     pass
 
+class ActividadNoEncontradaError(BusinessError):
+    pass
+
 class EncuestaNoRequeridaError(BusinessError):
     pass
 

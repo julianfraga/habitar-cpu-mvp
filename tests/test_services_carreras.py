@@ -158,12 +158,13 @@ def test_resolver_carreras_con_todas_devuelve_todas(db_session):
     assert {carrera.id for carrera in carreras} == {arquitectura.id, diseño.id}
 
 
-def test_resolver_carreras_ignora_valores_no_numericos(db_session):
+def test_resolver_carreras_rechaza_valores_no_numericos(db_session):
     carrera = add(db_session, "Arquitectura", creditos_requeridos=10, tipo_id=1)
 
-    carreras = get_carreras_desde_dropdown(["no-es-un-id", str(carrera.id)], db_session)
-
-    assert carreras == [carrera]
+    with pytest.raises(ValueError, match="carreras especificadas no son válidas"):
+        get_carreras_desde_dropdown(
+            ["no-es-un-id", str(carrera.id)], db_session
+        )
 
 
 def test_resolver_carreras_rechaza_ids_inexistentes(db_session):

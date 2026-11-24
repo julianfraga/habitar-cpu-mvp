@@ -3,19 +3,34 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import User
+from app.models import Actividad, User
 from app.security import requiere_roles
 from app import services
+from app.services.exceptions import ActividadNoEncontradaError
 from app.services.encuestas import AsistenciaError, EncuestaNoRequeridaError
 from app.templating import redirect_to, render
 from app.schemas.forms import RespuestaEncuestaForm
 
 router = APIRouter()
+
+
+def _actividad_gestionable_o_404(
+    actividad_id: int,
+    user: User,
+    db: Session,
+) -> Actividad | None:
+    try:
+        return services.asistencia.actividad_gestionable(db, actividad_id, user)
+    except ActividadNoEncontradaError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
 
 
 # ---- Student check-in --------------------------------------------------------
@@ -148,6 +163,11 @@ def survey_form(
         contexto = services.encuestas.formulario_estudiante(
             db, actividad_id, user.id
         )
+    except ActividadNoEncontradaError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
     except AsistenciaError:
         return redirect_to(
             request, "home",
@@ -176,6 +196,11 @@ def enviar_encuesta(
             form_rating=form.rating
         )
 
+    except ActividadNoEncontradaError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
     except EncuestaNoRequeridaError:
         return redirect_to(request, "home")
     except AsistenciaError:
@@ -224,7 +249,7 @@ def docente_asistencia(
     user: User = Depends(requiere_roles("docente", "coordinacion")),
     db: Session = Depends(get_db),
 ):
-    actividad = services.asistencia.actividad_gestionable(db, actividad_id, user)
+    actividad = _actividad_gestionable_o_404(actividad_id, user, db)
     if actividad is None:
         return redirect_to(
             request, "docente_home",
@@ -245,7 +270,7 @@ def docente_token(
     user: User = Depends(requiere_roles("docente", "coordinacion")),
     db: Session = Depends(get_db),
 ):
-    actividad = services.asistencia.actividad_gestionable(db, actividad_id, user)
+    actividad = _actividad_gestionable_o_404(actividad_id, user, db)
     if actividad is None:
         return JSONResponse({"error": "forbidden"}, status_code=403)
     if not actividad.inscripcion_cerrada:
@@ -274,7 +299,7 @@ def docente_mark(
     user: User = Depends(requiere_roles("docente", "coordinacion")),
     db: Session = Depends(get_db),
 ):
-    actividad = services.asistencia.actividad_gestionable(db, actividad_id, user)
+    actividad = _actividad_gestionable_o_404(actividad_id, user, db)
     if actividad is None:
         return redirect_to(
             request, "docente_home",

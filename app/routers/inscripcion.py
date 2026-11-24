@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -25,6 +25,11 @@ def inscribir(
 ):
     try:
         actividad = services.inscripcion.inscribir(db, actividad_id, user.id)
+    except services.inscripcion.ActividadNoEncontradaError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
     except services.inscripcion.EnrollError as exc:
         return redirect_to(
             request, "actividad_detail", actividad_id=actividad_id,
@@ -69,6 +74,11 @@ def baja(
 ):
     try:
         penalizada = services.inscripcion.unenroll(db, actividad_id, user.id)
+    except services.inscripcion.ActividadNoEncontradaError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
     except services.inscripcion.EnrollError as exc:
         return redirect_to(
             request, "actividad_detail", actividad_id=actividad_id,

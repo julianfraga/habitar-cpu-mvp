@@ -329,8 +329,9 @@ def test_coordinator_can_filter_unread_unanswered_messages_and_sort_dates(
             data={"email": coordinator.email, "password": "password123"},
         ).status_code == 303
         filtered = client.get(
-            "/admin/mensajes",
+            "/notificaciones",
             params={
+                "tab": "mensajes",
                 "lectura": "no_leidos",
                 "respuesta": "no_respondidos",
                 "orden": "asc",
@@ -356,13 +357,15 @@ def test_coordinator_can_filter_unread_unanswered_messages_and_sort_dates(
         assert 'aria-selected="true"' in notifications_tab.text
 
         chronological = client.get(
-            "/admin/mensajes",
-            params={"orden": "asc"},
+            "/notificaciones",
+            params={"tab": "mensajes", "orden": "asc"},
         )
         assert chronological.text.index("Pendiente antiguo") < chronological.text.index(
             "Pendiente leído"
         ) < chronological.text.index("Respondido nuevo")
-        reverse = client.get("/admin/mensajes", params={"orden": "desc"})
+        reverse = client.get(
+            "/notificaciones", params={"tab": "mensajes", "orden": "desc"}
+        )
         assert reverse.text.index("Respondido nuevo") < reverse.text.index(
             "Pendiente leído"
         ) < reverse.text.index("Pendiente antiguo")

@@ -51,6 +51,60 @@ def student_flow_client(db_session, user_factory, carrera_factory):
         app.dependency_overrides.pop(get_db, None)
 
 
+@pytest.fixture
+def teacher_flow_client(db_session, user_factory):
+    user = user_factory(
+        rol="docente",
+        email="teacher-flow@example.com",
+    )
+    user.pw_hash = hash_password("password123")
+    user.debe_cambiar_pw = False
+    db_session.commit()
+
+    def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app, follow_redirects=False) as client:
+            login = client.post(
+                "/login",
+                data={"email": user.email, "password": "password123"},
+            )
+            assert login.status_code == 303
+            yield client
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_missing_activity_routes_return_404(student_flow_client):
+    client, *_ = student_flow_client
+
+    responses = [
+        client.get("/actividades/999"),
+        client.post("/actividades/999/inscribir"),
+        client.post("/actividades/999/baja"),
+        client.get("/actividades/999/encuesta"),
+        client.post(
+            "/actividades/999/encuesta",
+            data={"rating": "5", "respuestas": ["Respuesta"]},
+        ),
+    ]
+
+    assert [response.status_code for response in responses] == [404] * 5
+
+
+def test_missing_teacher_activity_routes_return_404(teacher_flow_client):
+    client = teacher_flow_client
+    responses = [
+        client.get("/docente/actividades/999/qr"),
+        client.get("/docente/actividades/999/token"),
+        client.post("/docente/actividades/999/marcar/123"),
+    ]
+
+    assert [response.status_code for response in responses] == [404] * 3
+
+
 @pytest.mark.parametrize(
     "hours_before, shows_warning",
     [
@@ -409,15 +463,18 @@ def test_inscription_confirmation_shows_cancellation_policy_below_banner(
 
     assert response.status_code == 200
     confirmation_position = response.text.index("¡Inscripción confirmada!")
+    fecha_limite_baja = activity.fecha_inicio - timedelta(
+        hours=settings.MARGEN_BAJA_HORAS
+    )
     reminder_position = response.text.index(
         f"Podés darte de baja sin penalización con al menos "
-        f"{settings.MARGEN_BAJA_HORAS} horas de anticipación."
+        f"{settings.MARGEN_BAJA_HORAS} horas de anticipación"
+        f"(hasta {fecha_limite_baja})."
     )
     assert confirmation_position < reminder_position
     assert (
-        f"Con menos de {settings.MARGEN_BAJA_HORAS} horas se suma 1 crédito requerido; "
-        "si la actividad fue reprogramada, "
-        "la baja no tiene penalización."
+        f"Con menos de {settings.MARGEN_BAJA_HORAS} horas se suma "
+        "1 crédito requerido para completar la cursada"
         in response.text
     )
 

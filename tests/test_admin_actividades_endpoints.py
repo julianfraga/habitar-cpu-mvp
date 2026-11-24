@@ -12,7 +12,6 @@ from app.models import (
     Asistencia,
     Docente,
     Estudiante,
-    ESTADO_BORRADOR,
     ESTADO_CANCELADA,
     ESTADO_CREDITOS_ACREDITADO,
     ESTADO_CREDITOS_PENDIENTE_ENCUESTA,
@@ -102,7 +101,7 @@ def testparse_duracion_accepts_hh_mm():
 
 def testparse_duracion_rejects_invalid_format():
     with pytest.raises(ValueError, match="HH:MM"):
-        parse_duracion("2:15")
+        parse_duracion("2:1")
 
 
 def test_parse_dates_rejects_dates_before_today():
@@ -277,7 +276,7 @@ def test_panel_shows_single_badge_when_activity_includes_all_careers(
     assert "Todas las carreras" not in partial_row
 
 
-def test_finalized_activity_panel_shows_inscriptions_attendance_and_duplicate_action(
+def test_finalized_activity_panel_keeps_attendance_access_and_duplicate_action(
     admin_actividades_client, user_factory,
 ):
     client, db_session, _docente, carrera = admin_actividades_client
@@ -310,7 +309,6 @@ def test_finalized_activity_panel_shows_inscriptions_attendance_and_duplicate_ac
     assert response.status_code == 200
     row = table_row(response, "Actividad finalizada")
     print(row)
-    assert "Inscriptos" in row
     assert "Asistencia" in row
     assert "Ver encuestas" in row
     assert f"/admin/analytics/actividad_{actividad.id}" in row
@@ -320,11 +318,11 @@ def test_finalized_activity_panel_shows_inscriptions_attendance_and_duplicate_ac
     assert "Cancelar" not in row
     assert f"copiar_de={actividad.id}" in row
 
-    inscriptos_response = client.get(
-        f"/admin/actividades/{actividad.id}/inscriptos"
+    asistencia_response = client.get(
+        f"/admin/actividades/{actividad.id}/asistencia"
     )
-    assert inscriptos_response.status_code == 200
-    assert "inscripto@example.com" in inscriptos_response.text
+    assert asistencia_response.status_code == 200
+    assert "inscripto@example.com" in asistencia_response.text
 
 
 @pytest.mark.skipif(
@@ -813,24 +811,22 @@ def test_update_activity_persists_and_renders_argentina_start_and_end_times(
     assert 'value="2030-01-10T17:30"' in edit_response.text
 
 
-def test_activity_without_career_cannot_be_published(admin_actividades_client):
+def test_activity_without_career_is_rejected_before_creation(admin_actividades_client):
     client, db_session, docente, _ = admin_actividades_client
-    data = actividad_form_data(docente.id, 0)
+    form_response = client.get("/admin/actividades/nueva")
+    assert form_response.status_code == 200
+    assert "Carreras asociadas (obligatorio)" in form_response.text
+
+    data = actividad_form_data(docente.docente_id, 0)
     data.pop("carreras_asociadas")
 
     create_response = client.post("/admin/actividades", data=data)
 
     assert create_response.status_code == 303
-    actividad = db_session.query(Actividad).one()
-    assert actividad.estado == ESTADO_BORRADOR
-    assert actividad.carreras_asociadas == []
-
-    publish_response = client.post(f"/admin/actividades/{actividad.id}/publicar")
-
-    assert publish_response.status_code == 303
-    assert_flash_redirect(client, publish_response, "sin carreras asociadas")
-    db_session.refresh(actividad)
-    assert actividad.estado == ESTADO_BORRADOR
+    assert_flash_redirect(
+        client, create_response, "No se puede crear una actividad sin carreras asociadas."
+    )
+    assert db_session.query(Actividad).count() == 0
 
 
 def test_finalized_activity_offers_duplicate_instead_of_publish(
@@ -900,15 +896,28 @@ def test_disabling_activity_survey_releases_pending_credits(
     assert accumulated_credits(db_session, student.id) == activity.creditos
 
 
-def test_missing_activity_endpoints_redirect_with_not_found(admin_actividades_client):
-    client, *_ = admin_actividades_client
+def test_missing_activity_endpoints_return_not_found(admin_actividades_client):
+    client, _, docente, carrera = admin_actividades_client
 
     for path, method in [
         ("/admin/actividades/999/editar", client.get),
         ("/admin/actividades/999/preview", client.get),
         ("/admin/actividades/999/publicar", client.post),
         ("/admin/actividades/999/cancelar", client.post),
+        ("/admin/actividades/999/asistencia", client.get),
+        ("/admin/actividades/999/asistencia/123/marcar", client.post),
+        ("/admin/actividades/999/asistencia/123/revocar", client.post),
+        ("/admin/actividades/999/export.csv", client.get),
+        ("/admin/actividades/999/export.xlsx", client.get),
+        ("/admin/analytics/actividad_999", client.get),
     ]:
         response = method(path)
-        assert response.status_code == 303
-        assert_flash_redirect(client, response, "Actividad no encontrada")
+        assert response.status_code == 404
+        assert response.json()["detail"] == "Actividad no encontrada"
+
+    update_response = client.post(
+        "/admin/actividades/999",
+        data=actividad_form_data(docente.docente_id, carrera.id),
+    )
+    assert update_response.status_code == 404
+    assert update_response.json()["detail"] == "Actividad no encontrada"
