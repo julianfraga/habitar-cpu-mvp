@@ -66,8 +66,8 @@ def send_reminders() -> None:
                 sent += 1
         if sent:
             logger.info("Sent %d actividad reminders", sent)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Reminder job failed: %s", exc)
+    except Exception:  # noqa: BLE001
+        logger.exception("Reminder job failed.")
         db.rollback()
     finally:
         db.close()
@@ -79,8 +79,8 @@ def send_attendance_window_details() -> None:
         sent = procesar_mails_actividades_cerradas(db)
         if sent:
             logger.info("Sent %d attendance-window emails", sent)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Attendance-window email job failed: %s", exc)
+    except Exception:  # noqa: BLE001
+        logger.exception("Attendance-window email job failed.")
         db.rollback()
     finally:
         db.close()

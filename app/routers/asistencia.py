@@ -8,16 +8,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import (
-    Actividad,
-    Asistencia,
-    ESTADO_PUBLICADA,
-    RespuestaEncuesta,
-    User,
-    VentanaAsistencia,
-)
-from app.models.docente import Docente
-from app.models.enums import ROL_COORDINACION
+from app.models import User
 from app.security import requiere_roles
 from app import services
 from app.services.encuestas import AsistenciaError, EncuestaNoRequeridaError
@@ -75,10 +66,8 @@ def attendance_window_close_page(
     codigo_cierre: str,
     db: Session = Depends(get_db),
 ):
-    window = (
-        db.query(VentanaAsistencia)
-        .filter(VentanaAsistencia.codigo_cierre == codigo_cierre)
-        .one_or_none()
+    window, actividad = services.asistencia.contexto_cierre_asistencia(
+        db, codigo_cierre
     )
     if window is None:
         return render(
@@ -87,7 +76,6 @@ def attendance_window_close_page(
             error="El enlace de cierre no es válido.",
             window=None,
         )
-    actividad = db.get(Actividad, window.actividad_id)
     return render(
         request,
         "docente/cerrar_asistencia.html",
@@ -114,10 +102,8 @@ def cerrar_ventana_asistencia_submit(
     codigo_cierre: str,
     db: Session = Depends(get_db),
 ):
-    window = (
-        db.query(VentanaAsistencia)
-        .filter(VentanaAsistencia.codigo_cierre == codigo_cierre)
-        .one_or_none()
+    window, actividad = services.asistencia.contexto_cierre_asistencia(
+        db, codigo_cierre
     )
     if window is None:
         return render(
@@ -127,7 +113,6 @@ def cerrar_ventana_asistencia_submit(
             window=None,
         )
     was_open = services.asistencia.cerrar_ventana_asistencia(db, codigo_cierre)
-    actividad = db.get(Actividad, window.actividad_id)
     if actividad is not None and not was_open and not window.cerrada_manualmente:
         return render(
             request,
@@ -159,29 +144,18 @@ def survey_form(
     user: User = Depends(requiere_roles("estudiante")),
     db: Session = Depends(get_db),
 ):
-    actividad = db.get(Actividad, actividad_id)
-    if actividad is None:
-        return redirect_to(request, "home")
-    if not actividad.encuesta_obligatoria:
-        return redirect_to(request, "home")
-    attended = (
-        db.query(Asistencia)
-        .filter(Asistencia.actividad_id == actividad_id, Asistencia.user_id == user.id)
-        .first()
-    )
-    if not attended:
+    try:
+        contexto = services.encuestas.formulario_estudiante(
+            db, actividad_id, user.id
+        )
+    except AsistenciaError:
         return redirect_to(
             request, "home",
             query_params={"err": "Solo podés responder la encuesta de actividades a las que asististe."},
         )
-    answered = (
-        db.query(RespuestaEncuesta)
-        .filter(
-            RespuestaEncuesta.actividad_id == actividad_id,
-            RespuestaEncuesta.estudiante_id == user.id,
-        )
-        .first()
-    )
+    if contexto is None:
+        return redirect_to(request, "home")
+    actividad, answered = contexto
     return render(request, "student/encuesta.html", user=user, db=db, a=actividad, answered=answered)
 
 
@@ -237,10 +211,9 @@ def docente_home(
     user: User = Depends(requiere_roles("docente", "coordinacion")),
     db: Session = Depends(get_db),
 ):
-    q = db.query(Actividad).filter(Actividad.estado == ESTADO_PUBLICADA)
-    if user.rol != ROL_COORDINACION:
-        q = q.filter(Actividad.docentes.any(Docente.id == user.docente_id))
-    actividades = q.order_by(Actividad.fecha_inicio.desc()).all()
+    actividades = services.asistencia.actividades_publicadas_para_usuario(
+        db, user
+    )
     return render(request, "docente/home.html", user=user, db=db, actividades=actividades)
 
 
@@ -251,10 +224,8 @@ def docente_asistencia(
     user: User = Depends(requiere_roles("docente", "coordinacion")),
     db: Session = Depends(get_db),
 ):
-    actividad = db.get(Actividad, actividad_id)
-    if actividad is None or not services.asistencia.puede_gestionar_actividad(
-        actividad, user
-    ):
+    actividad = services.asistencia.actividad_gestionable(db, actividad_id, user)
+    if actividad is None:
         return redirect_to(
             request, "docente_home",
             query_params={"err": "Actividad no encontrada."},
@@ -274,10 +245,8 @@ def docente_token(
     user: User = Depends(requiere_roles("docente", "coordinacion")),
     db: Session = Depends(get_db),
 ):
-    actividad = db.get(Actividad, actividad_id)
-    if actividad is None or not services.asistencia.puede_gestionar_actividad(
-        actividad, user
-    ):
+    actividad = services.asistencia.actividad_gestionable(db, actividad_id, user)
+    if actividad is None:
         return JSONResponse({"error": "forbidden"}, status_code=403)
     if not actividad.inscripcion_cerrada:
         return JSONResponse(
@@ -305,10 +274,8 @@ def docente_mark(
     user: User = Depends(requiere_roles("docente", "coordinacion")),
     db: Session = Depends(get_db),
 ):
-    actividad = db.get(Actividad, actividad_id)
-    if actividad is None or not services.asistencia.puede_gestionar_actividad(
-        actividad, user
-    ):
+    actividad = services.asistencia.actividad_gestionable(db, actividad_id, user)
+    if actividad is None:
         return redirect_to(
             request, "docente_home",
             query_params={"err": "Actividad no encontrada."},

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.models import (
     Actividad,
     Asistencia,
+    Docente,
     Inscripcion,
     Estudiante,
     User,
@@ -48,8 +49,36 @@ def puede_gestionar_actividad(actividad: Actividad, user: User) -> bool:
         user.docente_id is not None
         and any(docente.id == user.docente_id for docente in actividad.docentes)
     )
-        
-    
+
+
+def actividad_gestionable(
+    db: Session, actividad_id: int, user: User
+) -> Actividad | None:
+    actividad = db.get(Actividad, actividad_id)
+    if actividad is None or not puede_gestionar_actividad(actividad, user):
+        return None
+    return actividad
+
+
+def actividades_publicadas_para_usuario(db: Session, user: User) -> list[Actividad]:
+    query = db.query(Actividad).filter(Actividad.estado == ESTADO_PUBLICADA)
+    if user.rol != ROL_COORDINACION:
+        query = query.filter(Actividad.docentes.any(Docente.id == user.docente_id))
+    return query.order_by(Actividad.fecha_inicio.desc()).all()
+
+
+def contexto_cierre_asistencia(
+    db: Session, codigo_cierre: str
+) -> tuple[VentanaAsistencia | None, Actividad | None]:
+    ventana = (
+        db.query(VentanaAsistencia)
+        .filter(VentanaAsistencia.codigo_cierre == codigo_cierre)
+        .one_or_none()
+    )
+    actividad = db.get(Actividad, ventana.actividad_id) if ventana else None
+    return ventana, actividad
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -105,14 +134,9 @@ def cerrar_ventana_asistencia(
     now: datetime | None = None,
 ) -> bool:
     '''Cierra manualmente la ventana de asistencia asociada al código de cierre.'''
-    ventana_asistencia = (
-        db.query(VentanaAsistencia)
-        .filter(VentanaAsistencia.codigo_cierre == close_code)
-        .one_or_none()
-    )
+    ventana_asistencia, actividad = contexto_cierre_asistencia(db, close_code)
     if ventana_asistencia is None or ventana_asistencia.cerrada_manualmente:
         return False
-    actividad = db.get(Actividad, ventana_asistencia.actividad_id)
     if actividad is None or not puede_cerrar_ventana_asistencia(actividad, now=now):
         return False
     ventana_asistencia.cerrada_manualmente = True

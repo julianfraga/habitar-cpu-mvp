@@ -150,6 +150,11 @@ def get_carreras_desde_dropdown(carreras_input: list[str], db: Session) -> list[
 def get_carreras(db: Session) -> list[Carrera]:
     return consultar_carreras(db)
 
+
+def get_tipos(db: Session) -> list[TipoCarrera]:
+    return db.query(TipoCarrera).order_by(TipoCarrera.nombre).all()
+
+
 def get_by_id(db: Session, carrera_id: int) -> Carrera | None:
     return db.get(Carrera, carrera_id)
 

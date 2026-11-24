@@ -42,3 +42,24 @@ def test_unread_count_excludes_read_notifications(db_session, user_factory):
     db_session.commit()
 
     assert notifications.unread_count(db_session, user.id) == 1
+
+
+def test_notification_listing_and_read_transition_are_user_scoped(
+    db_session, user_factory
+):
+    user = user_factory()
+    other_user = user_factory()
+    db_session.add_all(
+        [
+            Notification(user_id=user.id, mensaje="Primera"),
+            Notification(user_id=user.id, mensaje="Segunda"),
+            Notification(user_id=other_user.id, mensaje="Otra"),
+        ]
+    )
+    db_session.commit()
+
+    listed = notifications.list_for_user(db_session, user.id)
+    assert {item.mensaje for item in listed} == {"Primera", "Segunda"}
+    assert notifications.unread_notifications_count(db_session, user.id) == 2
+    assert notifications.mark_notifications_read(db_session, user.id) == 2
+    assert notifications.unread_notifications_count(db_session, user.id) == 0

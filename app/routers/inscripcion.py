@@ -1,13 +1,12 @@
 """E-03 Inscription, E-04 'Mis próximas actividades', E-07 progress, in-app notifications."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User
-from app.services.notifications import notify
 from app.security import requiere_roles
 from app import services
 from app.services.parsing import to_utc_datetime
@@ -33,25 +32,29 @@ def inscribir(
         )
     # Inscripcion is already durably committed by inscribir(); the confirmation
     # notification is best-effort and must not fail the (successful) inscription.
-    try:
-        notify(
-            db, user,
-            f"Inscripción confirmada: '{actividad.titulo}' el {actividad.fecha_inicio.strftime('%d/%m/%Y %H:%M')} en {actividad.lugar or 'el campus'}.",
-            email_subject="Confirmación de inscripción",
-        )
-        db.commit()
-    except Exception:  # noqa: BLE001
-        db.rollback()
+    services.notifications.notify_many_best_effort(
+        db,
+        lambda: [
+            (
+                user,
+                f"Inscripción confirmada: '{actividad.titulo}' el "
+                f"{actividad.fecha_inicio.strftime('%d/%m/%Y %H:%M')} "
+                f"en {actividad.lugar or 'el campus'}.",
+            )
+        ],
+        email_subject="Confirmación de inscripción",
+        context=f"confirmación de inscripción user={user.id} actividad={actividad.id}",
+    )
     return redirect_to(
         request, "actividad_detail", actividad_id=actividad_id,
         query_params={
             "msg": "¡Inscripción confirmada! Te enviamos un mail.",
             "notice": (
                 f"Podés darte de baja sin penalización con al menos "
-                f"{settings.MARGEN_BAJA_HORAS} horas de anticipación. "
+                f"{settings.MARGEN_BAJA_HORAS} horas de anticipación"
+                f"(hasta {actividad.fecha_inicio-  timedelta(hours=settings.MARGEN_BAJA_HORAS)}). "
                 f"Con menos de {settings.MARGEN_BAJA_HORAS} horas se suma "
-                "1 crédito requerido; si la actividad fue reprogramada, "
-                "la baja no tiene penalización."
+                "1 crédito requerido para completar la cursada"
             ),
         },
     )

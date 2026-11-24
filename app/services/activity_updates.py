@@ -1,21 +1,16 @@
 """Coordinated activity-update use case."""
 from __future__ import annotations
 
-import logging
-from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import Actividad, Inscripcion, ESTADO_PUBLICADA
-from app.services import actividades, asistencia, credits, inscripcion
+from app.models import Actividad, ESTADO_PUBLICADA
+from app.services import actividades, asistencia, credits, inscripcion, notifications
 from app.services.actividades import ActividadContext
-from app.services.notifications import notify
 from app.services.parsing import to_utc_datetime
-
-logger = logging.getLogger("habitar.activity_updates")
 
 
 class ActivityUpdateError(ValueError):
@@ -65,18 +60,22 @@ def actualizar_actividad(
             raise ActivityUpdateError(str(exc)) from exc
 
         asistencia.invalidar_accesos_docente(db, actividad.id)
-        _notificar_inscriptos_best_effort(
+        notifications.notify_many_best_effort(
             db,
-            inscripciones=lambda: inscriptos_anteriores,
-            mensaje=(
-                f"La actividad '{actividad.titulo}' fue cancelada y republicada "
-                f"para el {nueva_actividad.fecha_inicio.strftime('%d/%m/%Y %H:%M')}. "
-                f"Si querés participar, inscribite en la nueva actividad "
-                f"(#{nueva_actividad.id}); tu baja no tuvo penalización."
+            lambda: (
+                (
+                    enr.user,
+                    (
+                        f"La actividad '{actividad.titulo}' fue cancelada y republicada "
+                        f"para el {nueva_actividad.fecha_inicio.strftime('%d/%m/%Y %H:%M')}. "
+                        f"Si querés participar, inscribite en la nueva actividad "
+                        f"(#{nueva_actividad.id}); tu baja no tuvo penalización."
+                    ),
+                )
+                for enr in inscriptos_anteriores
             ),
-            asunto="Actividad cancelada y republicada",
-            actividad_id=actividad.id,
-            operacion="cancelación y republicación",
+            email_subject="Actividad cancelada y republicada",
+            context=f"cancelación y republicación de actividad {actividad.id}",
         )
         enviados, fallidos = (
             asistencia.renovar_accesos_docente(db, nueva_actividad)
@@ -117,17 +116,19 @@ def actualizar_actividad(
             )
         else:
             detalle_cambio = " fue actualizada."
-        _notificar_inscriptos_best_effort(
+        mensaje = (
+            f"La actividad '{actividad.titulo}'{detalle_cambio} "
+            f"Revisá los nuevos datos (fecha "
+            f"{actividad.fecha_inicio.strftime('%d/%m/%Y %H:%M')})."
+        )
+        notifications.notify_many_best_effort(
             db,
-            inscripciones=lambda: inscripcion.inscriptos(db, actividad.id),
-            mensaje=(
-                f"La actividad '{actividad.titulo}'{detalle_cambio} "
-                f"Revisá los nuevos datos (fecha "
-                f"{actividad.fecha_inicio.strftime('%d/%m/%Y %H:%M')})."
+            lambda: (
+                (enr.user, mensaje)
+                for enr in inscripcion.inscriptos(db, actividad.id)
             ),
-            asunto="Cambios en una actividad inscripta",
-            actividad_id=actividad.id,
-            operacion="actualización",
+            email_subject="Cambios en una actividad inscripta",
+            context=f"actualización de actividad {actividad.id}",
         )
 
     enviados, fallidos = (
@@ -141,25 +142,3 @@ def actualizar_actividad(
         correos_docentes_enviados=enviados,
         correos_docentes_fallidos=fallidos,
     )
-
-
-def _notificar_inscriptos_best_effort(
-    db: Session,
-    *,
-    inscripciones: Callable[[], Iterable[Inscripcion]],
-    mensaje: str,
-    asunto: str,
-    actividad_id: int,
-    operacion: str,
-) -> None:
-    try:
-        for enr in inscripciones():
-            notify(db, enr.user, mensaje, email_subject=asunto)
-        db.commit()
-    except Exception:
-        logger.exception(
-            "No se pudieron guardar o enviar notificaciones de %s para actividad %s.",
-            operacion,
-            actividad_id,
-        )
-        db.rollback()

@@ -8,7 +8,7 @@ from starlette.responses import Response
 
 from app import services
 from app.database import get_db
-from app.models import TipoCarrera, User
+from app.models import User
 from app.security import REQUIERE_ADMIN, verify_password
 from app.templating import build_query_links, redirect_to, render
 
@@ -111,10 +111,7 @@ def nueva_carrera(
         user=user,
         db=db,
         carrera=None,
-        tipos=[
-            tipo.nombre
-            for tipo in db.query(TipoCarrera).order_by(TipoCarrera.nombre).all()
-        ],
+        tipos=[tipo.nombre for tipo in services.carreras.get_tipos(db)],
     )
 
 
@@ -172,10 +169,7 @@ def editar_carrera(
         user=user,
         db=db,
         carrera=carrera,
-        tipos=[
-            tipo.nombre
-            for tipo in db.query(TipoCarrera).order_by(TipoCarrera.nombre).all()
-        ],
+        tipos=[tipo.nombre for tipo in services.carreras.get_tipos(db)],
     )
 
 

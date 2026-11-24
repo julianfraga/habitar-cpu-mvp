@@ -404,7 +404,7 @@ def test_update_after_close_reprograms_and_refreshes_teacher_access(
 def test_update_beyond_anticipation_threshold_keeps_standard_enrollment(
     admin_actividades_client, user_factory, monkeypatch, caplog
 ):
-    from app.services import activity_updates
+    from app.services import notifications
 
     client, db_session, docente, carrera = admin_actividades_client
     inicio_anterior = datetime.now(timezone.utc) + timedelta(
@@ -446,8 +446,8 @@ def test_update_beyond_anticipation_threshold_keeps_standard_enrollment(
     def fail_notification(*args, **kwargs):
         raise RuntimeError("notification test failure")
 
-    monkeypatch.setattr(activity_updates, "notify", fail_notification)
-    with caplog.at_level("ERROR", logger="habitar.activity_updates"):
+    monkeypatch.setattr(notifications, "notify", fail_notification)
+    with caplog.at_level("ERROR", logger="habitar.notifications"):
         response = client.post(f"/admin/actividades/{actividad.id}", data=data)
 
     db_session.refresh(actividad)

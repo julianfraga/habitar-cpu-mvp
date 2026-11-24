@@ -176,7 +176,7 @@ async def reenviar_credenciales(
     user: User = Depends(REQUIERE_ADMIN),
     db: Session = Depends(get_db),
 ):
-    estudiante = db.query(User).filter(User.id == estudiante_id).first()
+    estudiante = db.get(User, estudiante_id)
     if estudiante is None:
         return redirect_to(
             request,

@@ -1,11 +1,16 @@
 """Notification service: in-app record plus optional email delivery."""
 from __future__ import annotations
 
+import logging
+from collections.abc import Callable, Iterable
+
 from sqlalchemy.orm import Session
 
 from app.services.mailing import send_email
 from app.models import Notification, User
 from app.services.mensajes import unread_count as unread_messages_count
+
+logger = logging.getLogger("habitar.notifications")
 
 
 def notify(db: Session, user: User, mensaje: str, *, email_subject: str | None = None) -> None:
@@ -15,11 +20,57 @@ def notify(db: Session, user: User, mensaje: str, *, email_subject: str | None =
         send_email(user.email, email_subject, mensaje)
 
 
-def unread_count(db: Session, user_id: int) -> int:
-    notifications = (
+def notify_many_best_effort(
+    db: Session,
+    notifications: Callable[[], Iterable[tuple[User, str]]],
+    *,
+    email_subject: str,
+    context: str,
+) -> None:
+    try:
+        for user, message in notifications():
+            notify(db, user, message, email_subject=email_subject)
+        db.commit()
+    except Exception:
+        logger.exception("Could not save or send notifications: %s", context)
+        db.rollback()
+
+
+def list_for_user(db: Session, user_id: int, *, limit: int = 100) -> list[Notification]:
+    return (
         db.query(Notification)
-        .filter(Notification.user_id == user_id, Notification.leido.is_(False))
+        .filter(Notification.user_id == user_id)
+        .order_by(Notification.created_at.desc(), Notification.id.desc())
+        .limit(limit)
+        .all()
+    )
+
+
+def unread_notifications_count(db: Session, user_id: int) -> int:
+    return (
+        db.query(Notification.id)
+        .filter(
+            Notification.user_id == user_id,
+            Notification.leido.is_(False),
+        )
         .count()
     )
+
+
+def mark_notifications_read(db: Session, user_id: int) -> int:
+    updated = (
+        db.query(Notification)
+        .filter(
+            Notification.user_id == user_id,
+            Notification.leido.is_(False),
+        )
+        .update({Notification.leido: True}, synchronize_session=False)
+    )
+    db.commit()
+    return updated
+
+
+def unread_count(db: Session, user_id: int) -> int:
+    notifications = unread_notifications_count(db, user_id)
     user = db.get(User, user_id)
     return notifications + unread_messages_count(db, user) if user else notifications

@@ -2,8 +2,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from app import services
 from app.database import get_db
-from app.models import Mensaje, Notification, ROL_COORDINACION, User
+from app.models import Mensaje, ROL_COORDINACION, User
 from app.security import current_user_required
 from app.services import mensajes
 from app.templating import render
@@ -31,20 +32,9 @@ def notificaciones_page(
             raise HTTPException(status_code=422, detail="Orden de fecha inválido.")
         if tab not in {"notificaciones", "mensajes"}:
             raise HTTPException(status_code=422, detail="Pestaña inválida.")
-    avisos = (
-        db.query(Notification)
-        .filter(Notification.user_id == user.id)
-        .order_by(Notification.created_at.desc(), Notification.id.desc())
-        .limit(100)
-        .all()
-    )
-    notificaciones_no_leidas = (
-        db.query(Notification.id)
-        .filter(
-            Notification.user_id == user.id,
-            Notification.leido.is_(False),
-        )
-        .count()
+    avisos = services.notifications.list_for_user(db, user.id)
+    notificaciones_no_leidas = services.notifications.unread_notifications_count(
+        db, user.id
     )
     admin_inbox = {}
     if es_coordinacion:
@@ -73,10 +63,7 @@ def notificaciones_page(
         }
     mensajes_no_leidos = mensajes.unread_count(db, user)
 
-    db.query(Notification).filter(
-        Notification.user_id == user.id, Notification.leido.is_(False)
-    ).update({Notification.leido: True}, synchronize_session=False)
-    db.commit()
+    services.notifications.mark_notifications_read(db, user.id)
 
     if es_coordinacion:
         template = "admin/notificaciones.html"

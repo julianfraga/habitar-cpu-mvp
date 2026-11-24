@@ -73,6 +73,7 @@ async def _not_authorized(request: Request, _exc: NotAuthorized):
 async def _integrity_error(request: Request, _exc: IntegrityError):
     # Backstop: per-route handlers catch the expected conflicts; this prevents
     # any uncaught constraint violation from leaking a raw 500 traceback.
+    log.warning("Integrity constraint violation on %s.", request.url.path)
     return render(request, "errors/500.html", status_code=500)
 
 

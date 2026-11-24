@@ -43,6 +43,37 @@ def estudiante_completo_encuesta(
         is not None
     )
 
+
+def formulario_estudiante(
+    db: Session, actividad_id: int, user_id: int
+) -> tuple[Actividad, RespuestaEncuesta | None] | None:
+    actividad = db.get(Actividad, actividad_id)
+    if actividad is None or not actividad.encuesta_obligatoria:
+        return None
+
+    asistio = (
+        db.query(Asistencia.id)
+        .filter(
+            Asistencia.actividad_id == actividad_id,
+            Asistencia.user_id == user_id,
+        )
+        .first()
+        is not None
+    )
+    if not asistio:
+        raise AsistenciaError("No podés responder esta encuesta.")
+
+    respuesta = (
+        db.query(RespuestaEncuesta)
+        .filter(
+            RespuestaEncuesta.actividad_id == actividad_id,
+            RespuestaEncuesta.estudiante_id == user_id,
+        )
+        .first()
+    )
+    return actividad, respuesta
+
+
 def procesar_envio_encuesta(
         db:Session,
         actividad_id: int,
