@@ -62,7 +62,7 @@ def parse_intervalo_tiempo(
     else:
         raise ValueError("Modo de finalización inválido.")
     hoy = datetime.now(ARGENTINA_TIMEZONE).date()
-    if inicio.date() < hoy or fin.date() < hoy:
+    if to_local_datetime(inicio).date() < hoy or to_local_datetime(fin).date() < hoy:
         raise ValueError("Las fechas no pueden ser anteriores al día de hoy.")
     if fin < inicio:
         raise ValueError("La fecha de fin es anterior al inicio.")

@@ -72,6 +72,8 @@ consideran el estado actual.
 
 - `parse_duracion` conserva `H:MM` como formato válido; el test usa `2:1` como
   formato inválido.
+- La validación de fechas compara días calendario de Argentina; se cubre también
+  el caso de fecha pasada a las 23:00, que antes podía pasar por conversión UTC.
 - Se preservó el texto vigente del aviso de inscripción y se alineó su test.
 - `clasificar_cambio_fecha` normaliza ambas fechas a UTC; pasan límites inclusivos.
 - La creación sin carreras se rechaza; el formulario identifica carreras como
@@ -84,7 +86,21 @@ consideran el estado actual.
 - La bandeja de coordinación y sus pruebas usan `/notificaciones?tab=mensajes`.
 - Los IDs de carrera no numéricos se rechazan con un mensaje de validación claro.
 
-Validación final: `.venv\Scripts\python.exe -m pytest -q` — **222 passed, 8
+### Pruebas focalizadas por lote
+
+| Lote | Módulos ejecutados | Resultado |
+|---|---|---:|
+| Limpieza y modelos | `test_database_crud`, `test_database_defaults`, `test_schema_constraints` | 16 passed |
+| Consultas y dominio | `test_services_actividades`, `test_services_inscripcion`, `test_services_analytics` | 48 passed |
+| FAQ y mensajería | `test_faq_contact`, `test_internal_messaging` | 11 passed |
+| Identidad y correo | `test_auth_endpoints`, `test_services_identity`, `test_services_mailing`, `test_admin_user_creation_integration` | 25 passed |
+| Actualización de actividades | `test_admin_actividades_endpoints`, `test_services_credits` | 34 passed |
+| Notificaciones | `test_services_notifications`, `test_history_retention` | 10 passed |
+| Asistencia y encuestas | `test_services_asistencia`, `test_survey_credit_gate`, `test_discovery_endpoints` | 44 passed |
+| Carreras y usuarios | `test_services_carreras`, `test_admin_usuarios_endpoints` | 30 passed |
+| Errores y sesiones | `test_database_connection`, `test_seed`, `test_templating` | 5 passed |
+
+Suite completa: `.venv\Scripts\python.exe -m pytest -q` — **223 passed, 8
 warnings**. `git diff --check` pasa. Los warnings restantes son `SAWarning` de
 relaciones de actividades en fixtures de prueba.
 

@@ -104,12 +104,13 @@ def testparse_duracion_rejects_invalid_format():
         parse_duracion("2:1")
 
 
-def test_parse_dates_rejects_dates_before_today():
-    yesterday = datetime.now(timezone.utc).date() - timedelta(days=1)
+@pytest.mark.parametrize("hora", ["10:00", "23:00"])
+def test_parse_dates_rejects_dates_before_today(hora):
+    yesterday = to_local_datetime(datetime.now(timezone.utc)).date() - timedelta(days=1)
 
     with pytest.raises(ValueError, match="anteriores al día de hoy"):
         parse_intervalo_tiempo(
-            f"{yesterday.isoformat()}T10:00",
+            f"{yesterday.isoformat()}T{hora}",
             duracion="01:00",
             modo_finalizacion="duracion",
         )
