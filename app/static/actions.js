@@ -94,6 +94,9 @@
       return;
     }
 
+    currentMain.querySelectorAll("input").forEach((input) => {
+      input._flatpickr?.destroy();
+    });
     currentMain.replaceWith(nextMain);
     if (window.initializeCareerSelector) window.initializeCareerSelector();
     document.title = nextDocument.title;
