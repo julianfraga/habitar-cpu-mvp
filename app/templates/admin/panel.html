@@ -126,7 +126,13 @@
               <a href="{{ url_for('detalle', actividad_id=r.a.id).path }}" class="text-link hover-text-underline">Ver encuestas</a>
               <a href="{{ url_for('nueva').include_query_params(copiar_de=r.a.id) }}" class="text-success hover-text-underline">Publicar otra igual</a>
             {% else %}
-              <a href="{{ url_for('preview', actividad_id=r.a.id).path }}" class="text-secondary hover-text-underline">Vista previa</a>
+              <a
+                href="{{ url_for('preview', actividad_id=r.a.id).path }}"
+                data-actividad-detalle
+                data-modal-url="{{ url_for('preview', actividad_id=r.a.id).path }}"
+                aria-haspopup="dialog"
+                class="text-secondary hover-text-underline"
+              >Vista previa</a>
               <a href="{{ url_for('editar', actividad_id=r.a.id).path }}" class="text-link hover-text-underline">Editar</a>
               <a href="{{ url_for('admin_asistencia', actividad_id=r.a.id).path }}" class="text-link hover-text-underline">Asistencia</a>
               {% if r.a.estado != 'publicada' %}
@@ -158,6 +164,7 @@
     </tbody>
   </table>
 </div>
+{% include "shared/_actividad_modal.html" %}
 {% endblock %}
 
 {% block scripts %}
@@ -185,4 +192,5 @@
     });
   });
 </script>
+{% include "shared/_actividad_modal_script.html" %}
 {% endblock %}

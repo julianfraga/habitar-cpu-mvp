@@ -34,7 +34,7 @@ Alta de estudiante nuevo: usar un legajo del padrón demo (`1003`-`1008`, `2001`
 | E-05 Asistencia QR | QR estable por actividad tras el cierre de inscripción; check-in entre 30 min antes y 6 h después del inicio |
 | E-06 Encuesta | Encuesta de satisfacción post-asistencia |
 | E-07 Progreso | Créditos acumulados, barra de progreso, historial |
-| E-08 Gestión de actividades | ABM, vista previa, publicar, editar→notifica inscriptos |
+| E-08 Gestión de actividades | ABM, vista previa modal, publicar, editar→notifica inscriptos |
 | E-09 Inscriptos y asistencia | Listado, validación, **export CSV/XLSX**, import de padrón |
 | E-10 Analítica | Dashboard (tasa de asistencia, top actividades, encuestas) |
 

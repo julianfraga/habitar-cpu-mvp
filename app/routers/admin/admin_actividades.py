@@ -232,7 +232,26 @@ def preview(request: Request, actividad_id: int, user: User = Depends(REQUIERE_A
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Actividad no encontrada",
         )
-    return render(request, "admin/preview.html", user=user, db=db, a=a, cupo=services.actividades.cupo_info(db, a))
+    if request.headers.get("X-Requested-With") != "fetch":
+        return redirect_to(
+            request,
+            "panel",
+            query_params={"previsualizar": str(actividad_id)},
+        )
+    return render(
+        request,
+        "student/_actividad_detalle.html",
+        user=user,
+        db=db,
+        a=a,
+        cupo=services.actividades.cupo_info(db, a),
+        enrolled=False,
+        asistencia_validada=False,
+        penalizacion_baja=False,
+        baja_penalizada_previa=False,
+        inscripcion_cerrada=a.inscripcion_cerrada,
+        suscripto=False,
+    )
 
 
 @router.post("/{actividad_id}/publicar")

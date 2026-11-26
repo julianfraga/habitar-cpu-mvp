@@ -10,7 +10,10 @@
       <span class="type-caption px-2 py-0.5 radius-pill surface-danger text-warning weight-medium">inscripción cerrada</span>
     {% endif %}
   </div>
-  <p class="text-secondary mb-4">{{ a.descripcion }}</p>
+  <section class="mb-4">
+    <h2 class="type-subheading weight-semibold mb-1">Descripción</h2>
+    <p class="text-secondary whitespace-pre-line">{{ a.descripcion }}</p>
+  </section>
   <dl class="grid sm:grid-cols-2 gap-3 type-body-small mb-6">
     <div class="surface-page radius-control p-3"><dt class="text-subtle">Inicio</dt><dd class="weight-medium">{{ a.fecha_inicio|fmt_dt }}</dd></div>
     <div class="surface-page radius-control p-3"><dt class="text-subtle">Fin</dt><dd class="weight-medium">{{ a.fecha_fin|fmt_dt }}</dd></div>

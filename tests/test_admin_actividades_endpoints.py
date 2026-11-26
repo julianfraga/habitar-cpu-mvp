@@ -233,9 +233,28 @@ def test_admin_activities_crud_lifecycle(admin_actividades_client):
     eva = next(d for d in actividad.docentes if d.nombre_completo == "Eva Invitada")
     assert eva.persona.email == "eva@example.com"
 
-    preview_response = client.get(f"/admin/actividades/{actividad.id}/preview")
+    preview_path = f"/admin/actividades/{actividad.id}/preview"
+    preview_response = client.get(
+        preview_path,
+        headers={"X-Requested-With": "fetch"},
+    )
     assert preview_response.status_code == 200
     assert "Actividad actualizada" in preview_response.text
+    assert "Descripción" in preview_response.text
+    assert "Descripción de prueba" in preview_response.text
+
+    panel_response = client.get("/admin/actividades")
+    assert panel_response.status_code == 200
+    assert f'data-modal-url="/admin/actividades/{actividad.id}/preview"' in panel_response.text
+    assert "data-actividad-modal" in panel_response.text
+
+    preview_directo = client.get(preview_path)
+    assert preview_directo.status_code == 303
+    panel_modal = client.get(preview_directo.headers["location"])
+    assert (
+        f'data-modal-inicial-url="/admin/actividades/{actividad.id}/preview"'
+        in panel_modal.text
+    )
 
     publish_response = client.post(f"/admin/actividades/{actividad.id}/publicar")
     assert publish_response.status_code == 303
