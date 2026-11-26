@@ -27,6 +27,7 @@ class MotivoEmail(StrEnum):
     ACTIVIDAD_CANCELADA_REPUBLICADA = "actividad_cancelada_republicada"
     ACTIVIDAD_ACTUALIZADA = "actividad_actualizada"
     REVOCACION_PENALIZACION = "revocacion_penalizacion"
+    RESUMEN_CONSULTAS = "resumen_consultas"
 
 
 MOTIVOS_EMAIL = {
@@ -43,6 +44,7 @@ MOTIVOS_EMAIL = {
     ),
     MotivoEmail.ACTIVIDAD_ACTUALIZADA: "Cambio en actividad inscripta",
     MotivoEmail.REVOCACION_PENALIZACION: "Revocación de penalización",
+    MotivoEmail.RESUMEN_CONSULTAS: "Resumen periódico de consultas",
 }
 
 

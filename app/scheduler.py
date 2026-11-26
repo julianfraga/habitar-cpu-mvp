@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from apscheduler.schedulers.background import BackgroundScheduler
+from sqlalchemy.orm import joinedload
 
+from app.config import settings
 from app.database import SessionLocal
 from app.services.mailing import send_email
 from app.models import (
@@ -13,10 +15,16 @@ from app.models import (
     ESTADO_PUBLICADA,
     Inscripcion,
     INSCRIPCION_ALTA,
+    Mensaje,
     MotivoEmail,
     Notification,
+    Persona,
+    ROL_COORDINACION,
+    ROL_ESTUDIANTE,
+    User,
 )
 from app.services.asistencia import procesar_mails_actividades_cerradas
+from app.services.parsing import ARGENTINA_TIMEZONE, to_local_datetime
 
 logger = logging.getLogger("habitar.scheduler")
 scheduler = BackgroundScheduler(timezone="UTC")
@@ -92,6 +100,132 @@ def send_attendance_window_details() -> None:
         db.close()
 
 
+def enviar_resumen_consultas(fin_periodo: datetime | None = None) -> None:
+    db = SessionLocal()
+    try:
+        fin_periodo = fin_periodo or _ultimo_cierre_resumen_consultas().astimezone(
+            timezone.utc
+        )
+        if fin_periodo.tzinfo is None:
+            fin_periodo = fin_periodo.replace(tzinfo=timezone.utc)
+        else:
+            fin_periodo = fin_periodo.astimezone(timezone.utc)
+        coordinadores = (
+            db.query(User)
+            .join(User.persona)
+            .filter(
+                User.rol == ROL_COORDINACION,
+                Persona.email.is_not(None),
+                Persona.email != "",
+            )
+            .all()
+        )
+        if not coordinadores:
+            logger.warning(
+                "No se envió resumen de consultas: no hay coordinación con email."
+            )
+            return
+
+        link_consultas = (
+            f"{settings.PUBLIC_BASE_URL}/notificaciones?tab=mensajes"
+            if settings.PUBLIC_BASE_URL
+            else "/notificaciones?tab=mensajes"
+        )
+        enviados = 0
+        for coordinador in coordinadores:
+            correo_coordinacion = coordinador.email
+            if not correo_coordinacion:
+                continue
+            consultas = (
+                db.query(Mensaje)
+                .join(User, User.id == Mensaje.remitente_id)
+                .options(joinedload(Mensaje.remitente).joinedload(User.persona))
+                .filter(
+                    Mensaje.destinatario_id == coordinador.id,
+                    Mensaje.reply_to_id.is_(None),
+                    Mensaje.created_at < fin_periodo,
+                    Mensaje.resumen_enviado.is_(False),
+                    User.rol == ROL_ESTUDIANTE,
+                )
+                .order_by(Mensaje.created_at, Mensaje.id)
+                .all()
+            )
+            if not consultas:
+                continue
+
+            cuerpo = (
+                f"Consultas recibidas desde "
+                f"{to_local_datetime(consultas[0].created_at):%d/%m/%Y %H:%M} "
+                f"hasta el cierre de "
+                f"{to_local_datetime(fin_periodo):%d/%m/%Y %H:%M}.\n\n"
+                f"Ver pestaña Consultas: {link_consultas}\n\n"
+                "---- Consultas recibidas ----\n"
+            )
+            for consulta in consultas:
+                remitente = consulta.remitente
+                cuerpo += (
+                    f"Nombre: {remitente.nombre}\n"
+                    f"Apellido: {remitente.apellido}\n"
+                    f"Mail: {remitente.email or 'Sin email'}\n"
+                    f"Asunto: {consulta.asunto}\n"
+                    f"Consulta:\n{consulta.cuerpo}\n"
+                    "------\n"
+                )
+
+            if send_email(
+                correo_coordinacion,
+                "Resumen de consultas recibidas",
+                cuerpo,
+                motivo=MotivoEmail.RESUMEN_CONSULTAS,
+            ):
+                for consulta in consultas:
+                    consulta.resumen_enviado = True
+                db.commit()
+                enviados += 1
+            else:
+                logger.warning(
+                    "No se pudo enviar resumen de consultas a %s.",
+                    correo_coordinacion,
+                )
+
+        if enviados:
+            logger.info("Se enviaron %d resúmenes de consultas.", enviados)
+    except Exception:  # noqa: BLE001
+        logger.exception("Falló el envío del resumen de consultas.")
+        db.rollback()
+    finally:
+        db.close()
+
+
+def _ultimo_cierre_resumen_consultas(ahora: datetime | None = None) -> datetime:
+    ahora = ahora or datetime.now(ARGENTINA_TIMEZONE)
+    if ahora.tzinfo is None:
+        ahora_local = ahora.replace(tzinfo=ARGENTINA_TIMEZONE)
+    else:
+        ahora_local = ahora.astimezone(ARGENTINA_TIMEZONE)
+    cierre = ahora_local.replace(
+        hour=settings.CONSULTAS_RESUMEN_HORA_CIERRE,
+        minute=0,
+        second=0,
+        microsecond=0,
+    )
+    # Anchor periods to a fixed date so application restarts do not shift cadence.
+    dias_desde_origen = (cierre.date() - date(1970, 1, 1)).days
+    dias_desde_cierre = (
+        dias_desde_origen % settings.CONSULTAS_RESUMEN_INTERVALO_DIAS
+    )
+    cierre -= timedelta(days=dias_desde_cierre)
+    if cierre > ahora_local:
+        cierre -= timedelta(days=settings.CONSULTAS_RESUMEN_INTERVALO_DIAS)
+    return cierre
+
+
+def _proximo_cierre_resumen_consultas(ahora: datetime | None = None) -> datetime:
+    return _ultimo_cierre_resumen_consultas(ahora) + timedelta(
+        days=settings.CONSULTAS_RESUMEN_INTERVALO_DIAS
+    )
+
+
 def start_scheduler() -> None:
     if scheduler.running:
         return
@@ -109,6 +243,17 @@ def start_scheduler() -> None:
         "interval",
         minutes=5,
         id="attendance-window-details",
+        replace_existing=True,
+        coalesce=True,
+        misfire_grace_time=3600,
+    )
+    scheduler.add_job(
+        enviar_resumen_consultas,
+        "interval",
+        days=settings.CONSULTAS_RESUMEN_INTERVALO_DIAS,
+        start_date=_proximo_cierre_resumen_consultas(),
+        timezone=ARGENTINA_TIMEZONE,
+        id="resumen-consultas",
         replace_existing=True,
         coalesce=True,
         misfire_grace_time=3600,

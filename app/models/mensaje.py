@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -10,6 +10,14 @@ from app.database import Base
 
 class Mensaje(Base):
     __tablename__ = "mensajes"
+    __table_args__ = (
+        Index(
+            "ix_mensajes_resumen_destinatario_fecha",
+            "destinatario_id",
+            "resumen_enviado",
+            "created_at",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     remitente_id: Mapped[int] = mapped_column(
@@ -23,6 +31,9 @@ class Mensaje(Base):
     )
     asunto: Mapped[str] = mapped_column(String(200), nullable=False)
     cuerpo: Mapped[str] = mapped_column(Text, nullable=False)
+    resumen_enviado: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     leido: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), index=True

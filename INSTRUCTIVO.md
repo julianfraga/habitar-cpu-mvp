@@ -19,6 +19,18 @@ Los valores deben ser enteros no negativos. Un valor vacío usa el default; un
 valor inválido detiene la carga de configuración con error. `.env.example`
 contiene los valores sugeridos. No se debe versionar el `.env` local con secretos.
 
+## Resumen periódico de consultas
+
+La aplicación envía a cada cuenta de coordinación un email con las consultas de
+estudiantes recibidas en el último período. No envía correo cuando no hubo
+consultas. `CONSULTAS_RESUMEN_INTERVALO_DIAS` define el período y
+`CONSULTAS_RESUMEN_HORA_CIERRE` la hora local de cierre y envío, en la zona
+`America/Argentina/Buenos_Aires`. Defaults: cada 1 día, a las 6:00. El enlace
+abre la pestaña Consultas de Notificaciones y usa `PUBLIC_BASE_URL`.
+Las consultas quedan pendientes hasta que el correo se acepta; si falla el envío,
+se reintentan en el siguiente cierre. Las consultas existentes al aplicar la
+migración no se incluyen en el primer resumen.
+
 ## Clasificación al editar
 
 Se compara el inicio nuevo con el inicio original, ambos normalizados a UTC.

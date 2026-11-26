@@ -59,6 +59,20 @@ def _integer_setting(name: str, default: int) -> int:
     return value
 
 
+def _positive_integer_setting(name: str, default: int) -> int:
+    value = _integer_setting(name, default)
+    if value == 0:
+        raise ValueError(f"{name} debe ser mayor que cero.")
+    return value
+
+
+def _hour_setting(name: str, default: int) -> int:
+    value = _integer_setting(name, default)
+    if value > 23:
+        raise ValueError(f"{name} debe estar entre 0 y 23.")
+    return value
+
+
 class Settings:
     APP_NAME: str = os.getenv("APP_NAME", "Módulo Habitar")
     PUBLIC_BASE_URL: str = os.getenv(
@@ -107,6 +121,12 @@ class Settings:
     )
     UMBRAL_ANTICIPACION_REPROGRAMACION_DIAS: int = _integer_setting(
         "UMBRAL_ANTICIPACION_REPROGRAMACION_DIAS", 5
+    )
+    CONSULTAS_RESUMEN_INTERVALO_DIAS: int = _positive_integer_setting(
+        "CONSULTAS_RESUMEN_INTERVALO_DIAS", 1
+    )
+    CONSULTAS_RESUMEN_HORA_CIERRE: int = _hour_setting(
+        "CONSULTAS_RESUMEN_HORA_CIERRE", 6
     )
 
 settings = Settings()
