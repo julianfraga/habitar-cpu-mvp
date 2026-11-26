@@ -132,6 +132,11 @@ def crear_contexto_actividad(
         raise ValueError("El cupo máximo debe ser al menos 1.")
     if form.tipo not in {"presencial", "virtual"}:
         raise ValueError("El tipo de actividad no es válido.")
+    lugar = form.lugar.strip()
+    if form.tipo == "virtual":
+        lugar = "Virtual"
+    elif not lugar:
+        raise ValueError("El lugar es obligatorio para actividades presenciales.")
 
     try:
         inicio, fin = parse_intervalo_tiempo(
@@ -188,7 +193,7 @@ def crear_contexto_actividad(
         tipo=form.tipo,
         fecha_inicio=inicio,
         fecha_fin=fin,
-        lugar=form.lugar.strip(),
+        lugar=lugar,
         docentes=docentes,
         creditos=creditos,
         cupo_max=form.cupo_max,

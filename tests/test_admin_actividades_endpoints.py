@@ -672,6 +672,36 @@ def test_create_activity_rejects_credits_not_in_half_point_steps(admin_actividad
     assert db_session.query(Actividad).count() == 0
 
 
+def test_create_virtual_activity_sets_virtual_location(admin_actividades_client):
+    client, db_session, docente, carrera = admin_actividades_client
+    data = actividad_form_data(docente.docente_id, carrera.id)
+    data["tipo"] = "virtual"
+    data.pop("lugar")
+
+    response = client.post("/admin/actividades", data=data)
+
+    assert response.status_code == 303
+    actividad = db_session.query(Actividad).one()
+    assert actividad.tipo == "virtual"
+    assert actividad.lugar == "Virtual"
+
+
+def test_create_presencial_activity_requires_location(admin_actividades_client):
+    client, db_session, docente, carrera = admin_actividades_client
+    data = actividad_form_data(docente.docente_id, carrera.id)
+    data["lugar"] = "  "
+
+    response = client.post("/admin/actividades", data=data)
+
+    assert response.status_code == 303
+    assert_flash_redirect(
+        client,
+        response,
+        "El lugar es obligatorio para actividades presenciales.",
+    )
+    assert db_session.query(Actividad).count() == 0
+
+
 def test_create_activity_rejects_more_than_five_survey_questions(
     admin_actividades_client,
 ):

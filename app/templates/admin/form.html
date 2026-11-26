@@ -3,6 +3,7 @@
 
 {% block content %}
 {% set valores_formulario = form_data|default({}) %}
+{% set tipo_actividad_inicial = valores_formulario.get('tipo', a.tipo if a else tipos[0]) %}
 <a href="{{ url_for('panel').path }}" class="type-body-small text-link hover-text-underline inline-flex items-center gap-1">
   <i data-lucide="arrow-left" class="w-4 h-4"></i> Panel
 </a>
@@ -111,11 +112,11 @@
 
       <div>
         <label class="block type-body-small weight-medium mb-1">Tipo</label>
-        <select name="tipo" class="w-full border-width radius-control px-3 py-2">
+        <select id="tipo-actividad" name="tipo" class="w-full border-width radius-control px-3 py-2">
           {% for t in tipos %}
             <option
               value="{{ t }}"
-              {% if valores_formulario.get('tipo', a.tipo if a else tipos[0])==t %}selected{% endif %}
+              {% if tipo_actividad_inicial==t %}selected{% endif %}
             >
               {{ t|capitalize }}
             </option>
@@ -260,11 +261,15 @@
 
     <div>
       <label class="block type-body-small weight-medium mb-1">Lugar</label>
+      {% set lugar_virtual = tipo_actividad_inicial == 'virtual' %}
       <input
+        id="lugar"
         name="lugar"
-        value="{{ valores_formulario.get('lugar', a.lugar if a else '') }}"
-        class="w-full border-width radius-control px-3 py-2"
+        value="{{ 'Virtual' if lugar_virtual else valores_formulario.get('lugar', a.lugar if a else '') }}"
+        {% if lugar_virtual %}disabled{% else %}required{% endif %}
+        class="w-full border-width radius-control px-3 py-2 {{ 'surface-muted text-subtle cursor-disabled' if lugar_virtual }}"
       >
+      <input id="lugar-virtual" type="hidden" name="lugar" value="Virtual" {% if not lugar_virtual %}disabled{% endif %}>
     </div>
 
     <div class="grid sm:grid-cols-2 gap-3">
@@ -395,6 +400,35 @@
     }
   });
 
+  const tipoActividad = document.getElementById('tipo-actividad');
+  const lugarInput = document.getElementById('lugar');
+  const lugarVirtualInput = document.getElementById('lugar-virtual');
+  let tipoActividadAnterior = tipoActividad.value;
+
+  function actualizarLugarActividad() {
+    const esVirtual = tipoActividad.value === 'virtual';
+
+    if (esVirtual) {
+      lugarInput.value = 'Virtual';
+      lugarInput.disabled = true;
+      lugarInput.required = false;
+      lugarVirtualInput.disabled = false;
+      lugarInput.classList.add('surface-muted', 'text-subtle', 'cursor-disabled');
+    } else {
+      if (tipoActividadAnterior === 'virtual') {
+        lugarInput.value = '';
+      }
+      lugarInput.disabled = false;
+      lugarInput.required = true;
+      lugarVirtualInput.disabled = true;
+      lugarInput.classList.remove('surface-muted', 'text-subtle', 'cursor-disabled');
+    }
+
+    tipoActividadAnterior = tipoActividad.value;
+  }
+
+  tipoActividad.addEventListener('change', actualizarLugarActividad);
+  actualizarLugarActividad();
 
   const modoDuracion = document.getElementById('modo-duracion');
   const modoFecha = document.getElementById('modo-fecha');
