@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="{{ url_for('static', path='/css/main.css').path }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='/css/main.css') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
 </head>
 <body class="surface-page text-primary min-h-screen flex flex-col">
   {% if user %}
   <header class="surface-navigation text-on-contrast">
     <nav class="max-w-5xl mx-auto px-4 py-3 flex items-center gap-4 flex-wrap">
-      <a href="{{ url_for('root').path }}" class="weight-semibold type-subheading flex items-center gap-2"><i data-lucide="graduation-cap" class="w-5 h-5"></i> {{ app_name }}</a>
+      <a href="{{ url_for('root') }}" class="weight-semibold type-subheading flex items-center gap-2"><i data-lucide="graduation-cap" class="w-5 h-5"></i> {{ app_name }}</a>
       <button type="button" id="nav-toggle" class="ml-auto inline-flex md:hidden items-center justify-center radius-small border-width border-dark p-2 text-on-contrast" aria-controls="site-navigation" aria-expanded="false" aria-label="Abrir menú">
         <span class="flex flex-col gap-1" aria-hidden="true">
           <span class="h-0.5 w-5 surface-current"></span>
@@ -22,28 +22,28 @@
       </button>
       <div id="site-navigation" class="hidden w-full flex-col gap-3 md:flex md:w-auto md:flex-1 md:flex-row md:items-center md:justify-end md:gap-4">
       {% if user.rol == 'estudiante' %}
-        <a href="{{ url_for('home').path }}" class="hover-text-underline">Inicio</a>
-        <a href="{{ url_for('list_actividades').path }}" class="hover-text-underline">Actividades</a>
-        <a href="{{ url_for('checkin_page').path }}" class="hover-text-underline">Registrar asistencia</a>
-        <a href="{{ url_for('faq_list').path }}" class="hover-text-underline">Ayuda</a>
+        <a href="{{ url_for('home') }}" class="hover-text-underline">Inicio</a>
+        <a href="{{ url_for('list_actividades') }}" class="hover-text-underline">Actividades</a>
+        <a href="{{ url_for('checkin_page') }}" class="hover-text-underline">Registrar asistencia</a>
+        <a href="{{ url_for('faq_list') }}" class="hover-text-underline">Ayuda</a>
       {% elif user.rol == 'coordinacion' %}
-        <a href="{{ url_for('panel').path }}" class="hover-text-underline">Actividades</a>
-        <a href="{{ url_for('crear_usuarios').path }}" class="hover-text-underline">Usuarios</a>
-        <a href="{{ url_for('admin_mensajes').path }}" class="hover-text-underline">Mensajes</a>
-        <a href="{{ url_for('dashboard').path }}" class="hover-text-underline">Analítica</a>
-        <a href="{{ url_for('faq_admin').path }}" class="hover-text-underline">FAQ</a>
-        <a href="{{ url_for('listar_carreras').path }}" class="hover-text-underline">Carreras</a>
+        <a href="{{ url_for('panel') }}" class="hover-text-underline">Actividades</a>
+        <a href="{{ url_for('crear_usuarios') }}" class="hover-text-underline">Usuarios</a>
+        <a href="{{ url_for('admin_mensajes') }}" class="hover-text-underline">Mensajes</a>
+        <a href="{{ url_for('dashboard') }}" class="hover-text-underline">Analítica</a>
+        <a href="{{ url_for('faq_admin') }}" class="hover-text-underline">FAQ</a>
+        <a href="{{ url_for('listar_carreras') }}" class="hover-text-underline">Carreras</a>
       {% elif user.rol == 'docente' %}
-        <a href="{{ url_for('docente_home').path }}" class="hover-text-underline">Mis actividades</a>
+        <a href="{{ url_for('docente_home') }}" class="hover-text-underline">Mis actividades</a>
       {% elif user.rol == 'director' %}
-        <a href="{{ url_for('dashboard').path }}" class="hover-text-underline">Analítica</a>
+        <a href="{{ url_for('dashboard') }}" class="hover-text-underline">Analítica</a>
       {% endif %}
-      <a href="{{ url_for('notificaciones').path }}" class="relative hover-text-underline">
+      <a href="{{ url_for('notificaciones') }}" class="relative hover-text-underline">
         Notificaciones
         {% if unread %}<span class="absolute -top-2 -right-3 surface-danger-strong type-caption radius-pill px-1.5">{{ unread }}</span>{% endif %}
       </a>
-      <a href="{{ url_for('perfil').path }}" class="text-on-dark-muted hover-text-on-contrast type-body-small">{{ user.nombre_completo }}</a>
-      <a href="{{ url_for('logout').path }}" class="surface-dark surface-dark-subtle-hover px-3 py-1 radius-small type-body-small">Salir</a>
+      <a href="{{ url_for('perfil') }}" class="text-on-dark-muted hover-text-on-contrast type-body-small">{{ user.nombre_completo }}</a>
+      <a href="{{ url_for('logout') }}" class="surface-dark surface-dark-subtle-hover px-3 py-1 radius-small type-body-small">Salir</a>
     </nav>
   </header>
   {% endif %}
@@ -74,8 +74,8 @@
     Módulo Habitar, CPU - ECyT UNSAM, Grupo 10
   </footer>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="{{ url_for('static', path='/selector_carreras.js').path }}?v=2"></script>
-  <script src="{{ url_for('static', path='/actions.js').path }}?v=6"></script>
+  <script src="{{ url_for('static', path='/selector_carreras.js') }}?v=2"></script>
+  <script src="{{ url_for('static', path='/actions.js') }}?v=6"></script>
   <div id="page-scripts">{% block scripts %}{% endblock %}</div>
   <script>if (window.lucide) lucide.createIcons();</script>
 </body>
