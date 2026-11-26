@@ -144,6 +144,13 @@
       : null;
     if (dismiss) dismiss.closest("[data-toast]")?.remove();
 
+    const clearFilters = event.target instanceof Element
+      ? event.target.closest("[data-clear-filters]")
+      : null;
+    if (clearFilters instanceof HTMLButtonElement) {
+      window.location.assign(clearFilters.dataset.clearFilters);
+    }
+
     const navToggle = event.target instanceof Element
       ? event.target.closest("#nav-toggle")
       : null;
@@ -154,6 +161,18 @@
       navToggle.setAttribute("aria-label", isExpanded ? "Abrir menú" : "Cerrar menú");
       siteNavigation.classList.toggle("hidden", isExpanded);
       siteNavigation.classList.toggle("flex", !isExpanded);
+    }
+  });
+
+  document.addEventListener("change", (event) => {
+    const control = event.target;
+    if (!(control instanceof HTMLInputElement || control instanceof HTMLSelectElement)) {
+      return;
+    }
+
+    const form = control.closest('form[data-auto-submit="change"]');
+    if (form && form.method.toUpperCase() === "GET") {
+      form.requestSubmit();
     }
   });
 

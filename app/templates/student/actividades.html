@@ -3,7 +3,7 @@
 {% block content %}
 <h1 class="type-heading weight-bold mb-4">Actividades disponibles</h1>
 
-<form method="get" action="{{ url_for('list_actividades').path }}" class="surface-card radius-panel elevation-card p-4 mb-6 grid sm:grid-cols-5 gap-3 items-end">
+<form method="get" action="{{ url_for('list_actividades').path }}" data-auto-submit="change" class="surface-card radius-panel elevation-card p-4 mb-6 grid sm:grid-cols-5 gap-3 items-end">
   <input type="hidden" name="sort" value="{{ sort }}">
   <input type="hidden" name="direction" value="{{ direction }}">
   <div>
@@ -13,10 +13,7 @@
       {% for t in tipos %}<option value="{{ t }}" {% if filtros.tipo==t %}selected{% endif %}>{{ t|capitalize }}</option>{% endfor %}
     </select>
   </div>
-  <div>
-    <label class="block type-caption weight-medium mb-1">Fecha</label>
-    <input type="date" name="fecha" value="{{ filtros.fecha }}" class="w-full border-width radius-control px-2 py-2">
-  </div>
+
   <div>
     <label class="block type-caption weight-medium mb-1">Créditos mín.</label>
     <input type="number" name="min_creditos" min="0.5" step="0.5" value="{{ filtros.min_creditos }}" class="w-full border-width radius-control px-2 py-2">
@@ -24,14 +21,13 @@
   <label class="flex items-center gap-2 type-body-small">
     <input type="checkbox" name="solo_con_cupo" value="1" {% if filtros.solo_con_cupo %}checked{% endif %}> Con cupo
   </label>
-  <div class="flex gap-2">
-    <button class="surface-brand surface-brand-hover text-on-contrast radius-control px-4 py-2 type-body-small">Filtrar</button>
-    <a href="{{ url_for('list_actividades').path }}" class="text-muted px-2 py-2 type-body-small hover-text-underline">Limpiar</a>
+  <div class="flex justify-end sm:col-start-5">
+    <button type="button" data-clear-filters="{{ url_for('list_actividades').path }}" class="border-width border-soft radius-control px-4 py-2 type-body-small text-muted surface-card surface-page-hover transition-color">Limpiar filtros</button>
   </div>
 </form>
 
 <nav aria-label="Ordenar actividades" class="flex flex-wrap items-center gap-2 mb-4 type-body-small">
-  <span class="text-muted weight-medium mr-1">Ordenar:</span>
+  <span class="text-muted weight-medium mr-1">Ordenar por:</span>
   {% for key, label in [('nombre', 'Actividad'), ('fecha', 'Fecha'), ('cupo', 'Cupo')] %}
     <a href="{{ sort_links[key] }}"
        aria-label="Ordenar por {{ label }}{% if sort == key %}, {{ 'ascendente' if direction == 'asc' else 'descendente' }}{% endif %}"
