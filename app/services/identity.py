@@ -19,8 +19,9 @@ from app.models import (
 )
 
 from app.security import hash_password, verify_password
+from app.services.mailing import send_email
 from app.services.parsing import to_utc_datetime
-
+from app.services.exceptions import UsuarioNoEncontradoError
 
 class SignupError(Exception):
     pass
@@ -42,11 +43,12 @@ def request_password_reset_code(
     user = (
         db.query(User)
         .join(User.persona)
-        .filter(Persona.email == email, User.rol == ROL_ESTUDIANTE)
+        .filter(Persona.email == email)
         .first()
     )
     if user is None:
-        return None
+        raise UsuarioNoEncontradoError
+        # return None 
 
     now = datetime.now(timezone.utc)
     reset = db.get(PasswordReset, user.id)
@@ -72,6 +74,26 @@ def request_password_reset_code(
     db.commit()
     return user, reset_code
 
+def enviar_codigo_restablecer_pw(db:Session, email:str, secret_key:str):
+    result = request_password_reset_code(
+        db, email,  secret_key
+    )
+    if result is not None:
+        user, reset_code = result
+        send_email(
+            user.email or email,
+            "Restablecer contraseña - Módulo Habitar",
+            (
+                f"Hola {user.nombre_completo},\n\n"
+                f"Tu código para restablecer la contraseña es: {reset_code}\n"
+                "El código vence en 15 minutos y se puede usar una sola vez."
+            ),
+        )
+    mensaje=(
+            "Si existe una cuenta de estudiante con ese email, recibirás "
+            "un código. Ingresalo abajo para elegir una contraseña nueva."
+        )
+    return mensaje
 
 def get_valid_password_reset(
     db: Session,

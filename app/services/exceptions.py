@@ -17,3 +17,9 @@ class AsistenciaError(BusinessError):
 
 class CreditosError(BusinessError):
     pass
+
+class AuthError(Exception):
+    pass
+
+class UsuarioNoEncontradoError(AuthError):
+    pass

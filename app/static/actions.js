@@ -179,7 +179,7 @@
       const body = submitter
         ? new FormData(form, submitter)
         : new FormData(form);
-      const response = await fetch(form.action || window.location.href, {
+      const response = await fetch(form.getAttribute("action") || window.location.href, {
         method: "POST",
         body,
         credentials: "same-origin",

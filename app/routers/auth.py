@@ -20,6 +20,7 @@ from app.security import (
 )
 from app import services
 from app.schemas.forms import SignupForm
+from app.services.exceptions import UsuarioNoEncontradoError
 from app.templating import redirect_to, render
 
 router = APIRouter()
@@ -67,29 +68,21 @@ def password_reset_submit(
     email_clean = email.strip().lower()
 
     if action == "request_code":
-        result = services.identity.request_password_reset_code(
-            db, email_clean, settings.SECRET_KEY
-        )
-        if result is not None:
-            user, reset_code = result
-            services.mailing.send_email(
-                user.email or email_clean,
-                "Restablecer contraseña - Módulo Habitar",
-                (
-                    f"Hola {user.nombre_completo},\n\n"
-                    f"Tu código para restablecer la contraseña es: {reset_code}\n"
-                    "El código vence en 15 minutos y se puede usar una sola vez."
-                ),
+        try:
+            mensaje = services.identity.enviar_codigo_restablecer_pw(db, email_clean, settings.SECRET_KEY)
+            return _render_password_reset(
+                request,
+                email_clean,
+                message=mensaje,
+                show_code_form=True,
             )
-        return _render_password_reset(
-            request,
-            email=email_clean,
-            message=(
-                "Si existe una cuenta de estudiante con ese email, recibirás "
-                "un código. Ingresalo abajo para elegir una contraseña nueva."
-            ),
-            show_code_form=True,
-        )
+        except UsuarioNoEncontradoError:
+            return _render_password_reset(
+                request,
+                email=email_clean,
+                error=f"La dirección {email_clean} no coincide con un usuario registrado. Contactarse con Coordinación"
+            )
+
 
     if action == "reset_password":
         reset = services.identity.get_valid_password_reset(

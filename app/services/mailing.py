@@ -21,7 +21,7 @@ def send_email(
     attachments: list[tuple[str, bytes, str]] | None = None,
 ) -> bool:
     if settings.ENVIRONMENT == "development":
-        logger.info("EMAIL (console backend) -> %s | %s", to, subject)
+        logger.info("EMAIL (console backend) -> %s | %s", to, subject, body)
         return True
 
     if not settings.SMTP_HOST:
