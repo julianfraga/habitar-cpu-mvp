@@ -7,6 +7,7 @@ from .estudiante import Estudiante
 from .docente import Docente
 from .actividad import Actividad
 from .asistencia import Asistencia
+from .auditoria_creditos_requeridos import AuditoriaCreditosRequeridos
 from .faq import Faq, FaqCategoria
 from .inscripcion import Inscripcion
 from .notification import Notification
@@ -22,6 +23,7 @@ __all__ = [
 	"Actividad",
 	"Docente",
 	"Asistencia",
+	"AuditoriaCreditosRequeridos",
 	"Carrera",
 	"Faq",
 	"FaqCategoria",

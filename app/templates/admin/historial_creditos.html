@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Historial de créditos{% endblock %}
+
+{% block content %}
+<header class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-6">
+  <div>
+    <a href="{{ url_for('crear_usuarios').include_query_params(q=estudiante.email or '') }}"
+       class="type-caption text-muted hover-text-underline">
+      Volver a administración de usuarios
+    </a>
+    <h1 class="type-heading weight-bold mt-2">Historial de créditos</h1>
+    <p class="type-body-small text-muted mt-1">
+      {{ estudiante.nombre_completo }} · {{ estudiante.email }}
+    </p>
+  </div>
+</header>
+
+<section class="surface-card radius-card elevation-card p-5 mb-6">
+  <h2 class="type-subheading weight-semibold mb-4">Resumen actual</h2>
+  <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div>
+      <p class="type-caption text-muted">Créditos requeridos</p>
+      <p class="type-body weight-semibold">{{ resumen.required_base|fmt_creditos }}</p>
+      {% if resumen.penalty > 0 %}
+      <p class="type-caption text-muted">
+        Penalización: {{ resumen.penalty|fmt_creditos }} · Total efectivo:
+        {{ resumen.required_total|fmt_creditos }}
+      </p>
+      {% endif %}
+    </div>
+    <div>
+      <p class="type-caption text-muted">Créditos acreditados</p>
+      <p class="type-body weight-semibold">{{ resumen.accumulated|fmt_creditos }}</p>
+    </div>
+    <div>
+      <p class="type-caption text-muted">Créditos restantes</p>
+      <p class="type-body weight-semibold">{{ resumen.remaining|fmt_creditos }}</p>
+    </div>
+    <div>
+      <p class="type-caption text-muted">Progreso</p>
+      <p class="type-body weight-semibold">{{ resumen.progress_percent }}%</p>
+      <div class="w-full h-2 surface-track radius-pill mt-2" role="progressbar"
+           aria-label="Progreso de créditos" aria-valuemin="0" aria-valuemax="100"
+           aria-valuenow="{{ resumen.progress_percent }}">
+        <div class="h-2 surface-brand radius-pill"
+             style="width: {{ resumen.progress_percent }}%"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="surface-card radius-card elevation-card p-5">
+  <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-5">
+    <div>
+      <h2 class="type-subheading weight-semibold">Línea de tiempo</h2>
+      <p class="type-caption text-muted mt-1">Eventos más recientes primero.</p>
+    </div>
+    <form method="get"
+          action="{{ url_for('historial_creditos_estudiante', estudiante_id=estudiante.id).path }}"
+          class="flex flex-wrap items-end gap-3">
+      <div>
+        <label for="tipo-evento" class="block type-caption weight-medium mb-1">Tipo de evento</label>
+        <select id="tipo-evento" name="tipo"
+                class="border-width border-field radius-control px-3 py-2 type-body-small surface-card">
+          <option value="all" {% if tipo == "all" %}selected{% endif %}>Todos</option>
+          <option value="adjustments" {% if tipo == "adjustments" %}selected{% endif %}>Ajustes</option>
+          <option value="activities" {% if tipo == "activities" %}selected{% endif %}>Actividades</option>
+        </select>
+      </div>
+      <div>
+        <label for="limite-eventos" class="block type-caption weight-medium mb-1">Resultados</label>
+        <input id="limite-eventos" type="number" name="limite" min="1" max="500"
+               value="{{ limite }}"
+               class="w-24 border-width border-field radius-control px-3 py-2 type-body-small">
+      </div>
+      <button type="submit"
+              class="surface-dark-strong surface-dark-hover text-on-contrast radius-control px-4 py-2 type-body-small weight-medium">
+        Filtrar
+      </button>
+    </form>
+  </div>
+
+  {% if eventos %}
+  <ol class="divide-rows divide-subtle">
+    {% for evento in eventos %}
+    <li class="py-4 first:pt-0 last:pb-0">
+      <article class="flex flex-col sm:flex-row gap-3 sm:gap-6">
+        <time datetime="{{ evento.timestamp.isoformat() }}"
+              class="type-caption text-muted sm:w-40 shrink-0">
+          {{ evento.timestamp|fmt_dt }}
+        </time>
+        <div class="min-w-0">
+          {% if evento.kind == "adjustment" %}
+          <span class="inline-flex surface-warning text-warning weight-medium type-caption px-2 py-1 radius-pill">
+            Ajuste de meta
+          </span>
+          <p class="type-body-small weight-semibold mt-2">
+            {{ evento.previous_credits|fmt_creditos }} → {{ evento.new_credits|fmt_creditos }} créditos requeridos
+          </p>
+          <p class="type-caption text-muted mt-1">Modificado por {{ evento.actor_name }}</p>
+          <p class="type-body-small mt-2">{{ evento.reason }}</p>
+          {% else %}
+          <span class="inline-flex surface-brand-soft text-link-strong weight-medium type-caption px-2 py-1 radius-pill">
+            Actividad
+          </span>
+          <p class="type-body-small weight-semibold mt-2">{{ evento.activity_title }}</p>
+          <p class="type-caption text-muted mt-1">
+            {{ evento.status_label }} · Créditos otorgados:
+            {{ evento.credits_awarded|fmt_creditos }}
+            {% if evento.credits_awarded == 0 %}
+            (actividad: {{ evento.activity_credits|fmt_creditos }})
+            {% endif %}
+          </p>
+          {% endif %}
+        </div>
+      </article>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="type-body-small text-muted">No hay eventos de créditos para este filtro.</p>
+  {% endif %}
+</section>
+{% endblock %}

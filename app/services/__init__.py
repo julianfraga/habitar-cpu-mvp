@@ -3,11 +3,12 @@ from app.services import analytics
 from app.services import asistencia
 from app.services import carreras
 from app.services import credits
+from app.services import consultas_comunes
+from app.services import credit_history
 from app.services import encuestas
 from app.services import faq
 from app.services import identity
 from app.services import inscripcion
-from app.services import consultas_comunes
 from app.services import mailing
 from app.services import mensajes
 from app.services import notifications
@@ -19,6 +20,7 @@ __all__ = [
     "asistencia",
     "carreras",
     "credits",
+    "credit_history",
     "encuestas",
     "faq",
     "identity",

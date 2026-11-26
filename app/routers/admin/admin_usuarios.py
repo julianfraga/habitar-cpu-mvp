@@ -1,5 +1,8 @@
 
+from typing import Literal
+
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import status
 from sqlalchemy.orm import Session
 
 from app import services
@@ -7,6 +10,7 @@ from app.database import get_db
 from app.models import Carrera, ROL_ESTUDIANTE, User
 from app.schemas.admin import CreditosRequeridosUpdate
 from app.security import REQUIERE_ADMIN
+from app.services.exceptions import EstudianteNoEncontradoError
 from app.templating import redirect_to, render
 
 router = APIRouter()
@@ -146,24 +150,75 @@ def actualizar_usuario(
 def actualizar_creditos_requeridos(
     estudiante_id: int,
     payload: CreditosRequeridosUpdate,
-    _user: User = Depends(REQUIERE_ADMIN),
+    user: User = Depends(REQUIERE_ADMIN),
     db: Session = Depends(get_db),
 ):
-    estudiante = db.get(User, estudiante_id)
-    if estudiante is None or estudiante.rol != ROL_ESTUDIANTE or estudiante.estudiante is None:
-        raise HTTPException(status_code=404, detail="Estudiante no encontrado.")
+    try:
+        estudiante, _changed = services.credit_history.update_required_credits(
+            db,
+            estudiante_id,
+            user.id,
+            payload.creditos_requeridos,
+            payload.motivo,
+        )
+    except EstudianteNoEncontradoError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
 
-    estudiante.estudiante.creditos_requeridos = payload.creditos_requeridos
-    db.commit()
-    db.refresh(estudiante)
+    account = estudiante.user
     return {
-        "id": estudiante.id,
-        "email": estudiante.email,
-        "nombre": estudiante.nombre,
-        "apellido": estudiante.apellido,
+        "id": account.id,
+        "email": account.email,
+        "nombre": account.nombre,
+        "apellido": account.apellido,
         "carrera_id": estudiante.carrera_id,
-        "creditos_requeridos": float(estudiante.estudiante.creditos_requeridos),
+        "creditos_requeridos": float(estudiante.creditos_requeridos),
     }
+
+
+@router.get(
+    "/{estudiante_id}/creditos/historial",
+    name="historial_creditos_estudiante",
+)
+def historial_creditos_estudiante(
+    request: Request,
+    estudiante_id: int,
+    tipo: Literal["all", "adjustments", "activities"] = Query("all"),
+    limite: int = Query(100, ge=1, le=500),
+    user: User = Depends(REQUIERE_ADMIN),
+    db: Session = Depends(get_db),
+):
+    try:
+        student, summary, events = services.credit_history.get_student_credit_history(
+            db,
+            estudiante_id,
+            event_type=tipo,
+            limit=limite,
+        )
+    except EstudianteNoEncontradoError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+    return render(
+        request,
+        "admin/historial_creditos.html",
+        user=user,
+        db=db,
+        estudiante=student,
+        resumen=summary,
+        eventos=events,
+        tipo=tipo,
+        limite=limite,
+    )
 
 
 

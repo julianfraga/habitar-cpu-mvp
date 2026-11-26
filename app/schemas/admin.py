@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, field_validator
 
 class CreditosRequeridosUpdate(BaseModel):
     creditos_requeridos: Decimal = Field(gt=0)
+    motivo: str = Field(min_length=5, max_length=1000)
 
     @field_validator("creditos_requeridos")
     @classmethod
@@ -12,3 +13,11 @@ class CreditosRequeridosUpdate(BaseModel):
         if not value.is_finite() or value % Decimal("0.5") != 0:
             raise ValueError("Los créditos requeridos deben avanzar en pasos de 0,5.")
         return value
+
+    @field_validator("motivo")
+    @classmethod
+    def validate_reason(cls, value: str) -> str:
+        normalized = value.strip()
+        if len(normalized) < 5:
+            raise ValueError("El motivo debe tener al menos 5 caracteres.")
+        return normalized
