@@ -11,18 +11,18 @@ from app.models.persona import Persona
 from app.security import hash_password, verify_password
 
 
-COORDINATOR_EMAIL = "coordinacion@unsam.edu.ar"
-COORDINATOR_NAME = ("Laura", "Rasia")
+COORDINATOR_EMAIL = "fragajulian96@gmail.com"
+COORDINATOR_NAME = ("Julián", "Fraga")
 
 CARRERAS = [
-    ("Ambiental", "Ingeniería", 20),
-    ("Biomédica", "Ingeniería", 20),
-    ("Electrónica", "Ingeniería", 20),
-    ("Energía", "Ingeniería", 20),
-    ("Industrial", "Ingeniería", 20),
-    ("Sistemas Espaciales", "Ingeniería", 20),
-    ("Telecomunicaciones", "Ingeniería", 20),
-    ("Transporte", "Ingeniería", 20),
+    ("Ambiental", "Ingeniería", 10),
+    ("Biomédica", "Ingeniería", 10),
+    ("Electrónica", "Ingeniería", 10),
+    ("Energía", "Ingeniería", 10),
+    ("Industrial", "Ingeniería", 10),
+    ("Sistemas Espaciales", "Ingeniería", 10),
+    ("Telecomunicaciones", "Ingeniería", 10),
+    ("Transporte", "Ingeniería", 10),
     ("Desarrollo de Software", "Licenciatura", 10),
     ("Biotecnología", "Licenciatura", 10),
     ("Ciencia de Datos", "Licenciatura", 10),
