@@ -25,8 +25,9 @@ from app.templating import redirect_to, render
 
 router = APIRouter()
 PASSWORD_RESET_INVALID_MESSAGE = "El código es inválido o venció. Solicitá uno nuevo."
-
-
+PASSWORD_MISSMATCH_MESSAGE = "Las contraseñas no coinciden."
+PASSWORD_TOO_SHORT_MESSAGE = "La contraseña debe tener al menos 8 caracteres."
+PASSWORD_RESET_SUCCESS_MESSAGE = "Contraseña restablecida. Ingresá con tu nueva contraseña."
 def _render_password_reset(
     request: Request,
     *,
@@ -105,14 +106,14 @@ def password_reset_submit(
         return _render_password_reset(
             request,
             email=email_clean,
-            error="La contraseña debe tener al menos 8 caracteres.",
+            error=PASSWORD_TOO_SHORT_MESSAGE,
             show_code_form=True,
         )
     if password != password_confirm:
         return _render_password_reset(
             request,
             email=email_clean,
-            error="Las contraseñas no coinciden.",
+            error=PASSWORD_MISSMATCH_MESSAGE,
             show_code_form=True,
         )
 
@@ -127,7 +128,7 @@ def password_reset_submit(
     return redirect_to(
         request,
         "login_form",
-        query_params={"msg": "Contraseña restablecida. Ya podés ingresar."},
+        query_params={"msg": PASSWORD_RESET_SUCCESS_MESSAGE },
     )
 
 
@@ -150,47 +151,6 @@ def login_submit(
 
     return redirect_to(request, "root")
 
-
-@router.get("/signup")
-def signup_form(request: Request):
-    return render(request, "auth/signup.html")
-
-
-@router.post("/signup")
-def signup_submit(
-    request: Request,
-    form: Annotated[SignupForm, Form()],
-    db: Session = Depends(get_db),
-):
-    carrera_id = services.carreras.get_carreras_desde_dropdown(
-        carreras_input=[form.carrera], db=db
-    )[0].id
-    try:
-        user = services.identity.create_student(
-            db,
-            services.identity.SignupContext(
-                email=form.email,
-                password=form.password,
-                nombre=form.nombre,
-                apellido=form.apellido,
-                carrera_id=carrera_id,
-            ),
-        )
-    except services.identity.SignupError as exc:
-        return render(
-            request,
-            "auth/signup.html",
-            error=str(exc),
-            email=form.email,
-            nombre=form.nombre,
-            apellido=form.apellido,
-            carrera=form.carrera,
-        )
-    login_user(request, user)
-    return redirect_to(
-        request, "home",
-        query_params={"msg": "¡Cuenta creada! Bienvenido/a al Módulo Habitar."},
-    )
 
 
 @router.get("/logout")

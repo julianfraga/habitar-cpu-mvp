@@ -3,39 +3,11 @@ import pytest
 from app.models import Persona, User
 from app.security import hash_password
 from app.services.identity import (
-    SignupContext,
     SignupError,
     authenticate,
-    create_student,
     email_taken,
     regenerar_credenciales_usuario,
 )
-
-
-def test_create_student_rechaza_email_repetido(db_session):
-    db_session.add(
-        User(
-            persona=Persona(
-                email="existente@example.com",
-                nombre="Existente",
-                apellido="Usuario",
-            ),
-            pw_hash="hash",
-        )
-    )
-    db_session.commit()
-
-    with pytest.raises(SignupError, match="Ya existe"):
-        create_student(
-            db_session,
-            SignupContext(
-                email="existente@example.com",
-                password="secret",
-                nombre="Nuevo",
-                apellido="Usuario",
-                carrera_id=None,
-            ),
-        )
 
 
 def test_email_taken_y_authenticate_normalizan_email(db_session):

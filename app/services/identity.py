@@ -40,6 +40,7 @@ def password_reset_digest(email: str, code: str, secret_key: str) -> str:
 def request_password_reset_code(
     db: Session, email: str, secret_key: str
 ) -> tuple[User, str] | None:
+    '''Entrega el código de restablecimiento de contraseña para un usuario y lo devuelve en texto plano.'''
     user = (
         db.query(User)
         .join(User.persona)
@@ -48,7 +49,6 @@ def request_password_reset_code(
     )
     if user is None:
         raise UsuarioNoEncontradoError
-        # return None 
 
     now = datetime.now(timezone.utc)
     reset = db.get(PasswordReset, user.id)
@@ -101,6 +101,7 @@ def get_valid_password_reset(
     code: str,
     secret_key: str,
 ) -> PasswordReset | None:
+    '''Valida el código de restablecimiento de contraseña y devuelve el objeto PasswordReset si es válido.'''
     reset = (
         db.query(PasswordReset)
         .join(User, User.id == PasswordReset.user_id)
@@ -136,6 +137,7 @@ def set_password_from_reset(
     reset: PasswordReset,
     password: str,
 ) -> bool:
+    '''Establece la nueva contraseña para el usuario asociado al objeto PasswordReset y elimina el registro de restablecimiento. Devuelve True si se actualizó correctamente, False si el usuario no existe.'''
     user = db.get(User, reset.user_id)
     if user is None:
         db.delete(reset)
@@ -146,15 +148,6 @@ def set_password_from_reset(
     db.delete(reset)
     db.commit()
     return True
-
-
-@dataclass(frozen=True)
-class SignupContext:
-    email: str
-    password: str
-    nombre: str
-    apellido: str
-    carrera_id: int | None
 
 
 def get_emails_registrados(db: Session, emails: set[str]) -> set[str]:
@@ -192,36 +185,6 @@ def search_students(db: Session, query: str, *, limit: int = 50) -> list[User]:
         .limit(limit)
         .all()
     )
-
-
-def create_student(
-    db: Session,
-    contexto: SignupContext,
-) -> User:
-    email_clean = contexto.email.lower().strip()
-
-    # Validar unicidad de email BD
-    datos_existentes = get_emails_registrados(db, emails={email_clean})
-
-    if email_clean in datos_existentes:
-        raise SignupError("Ya existe una cuenta con ese email.")
-
-    user = User(
-        persona=Persona(
-            email=email_clean,
-            nombre=contexto.nombre.strip(),
-            apellido=contexto.apellido.strip(),
-        ),
-        pw_hash=hash_password(contexto.password),
-        rol=ROL_ESTUDIANTE,
-        estudiante=Estudiante(carrera_id=contexto.carrera_id),
-    )
-
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-
-    return user
 
 
 def authenticate(db: Session, email: str, password: str) -> User | None:
