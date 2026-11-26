@@ -10,7 +10,7 @@ from app.config import settings
 from app.models import Actividad, ESTADO_PUBLICADA
 from app.services import actividades, asistencia, credits, inscripcion, notifications
 from app.services.actividades import ActividadContext
-from app.services.parsing import to_utc_datetime
+from app.services.parsing import formatear_duracion, to_local_datetime, to_utc_datetime
 
 
 class ActivityUpdateError(ValueError):
@@ -25,6 +25,48 @@ class ActivityUpdateResult:
     correos_docentes_fallidos: int = 0
 
 
+def _detalles_cambios_actividad(
+    actividad: Actividad, contexto: ActividadContext
+) -> list[str]:
+    cambios = []
+    inicio_anterior = to_utc_datetime(actividad.fecha_inicio)
+    inicio_nuevo = to_utc_datetime(contexto.fecha_inicio)
+    fin_anterior = to_utc_datetime(actividad.fecha_fin)
+    fin_nuevo = to_utc_datetime(contexto.fecha_fin)
+
+    if inicio_anterior != inicio_nuevo:
+        cambios.append(
+            "Horario de inicio: "
+            f"{to_local_datetime(inicio_anterior):%d/%m/%Y %H:%M} → "
+            f"{to_local_datetime(inicio_nuevo):%d/%m/%Y %H:%M}"
+        )
+    if fin_anterior != fin_nuevo:
+        cambios.append(
+            "Horario de finalización: "
+            f"{to_local_datetime(fin_anterior):%d/%m/%Y %H:%M} → "
+            f"{to_local_datetime(fin_nuevo):%d/%m/%Y %H:%M}"
+        )
+    if fin_anterior - inicio_anterior != fin_nuevo - inicio_nuevo:
+        cambios.append(
+            "Duración: "
+            f"{formatear_duracion(inicio_anterior, fin_anterior)} → "
+            f"{formatear_duracion(inicio_nuevo, fin_nuevo)}"
+        )
+    if actividad.lugar != contexto.lugar:
+        cambios.append(f"Lugar: {actividad.lugar} → {contexto.lugar}")
+    if actividad.creditos != contexto.creditos:
+        cambios.append(
+            "Créditos otorgados: "
+            f"{format(actividad.creditos.normalize(), 'f')} → "
+            f"{format(contexto.creditos.normalize(), 'f')}"
+        )
+    if actividad.tipo != contexto.tipo:
+        cambios.append(
+            f"Modalidad: {actividad.tipo.capitalize()} → {contexto.tipo.capitalize()}"
+        )
+    return cambios
+
+
 def actualizar_actividad(
     db: Session,
     actividad: Actividad,
@@ -34,6 +76,7 @@ def actualizar_actividad(
     now: datetime | None = None,
 ) -> ActivityUpdateResult:
     estaba_publicada = actividad.estado == ESTADO_PUBLICADA
+    detalles_cambio = _detalles_cambios_actividad(actividad, contexto)
     current_time = to_utc_datetime(now or datetime.now(timezone.utc))
     inicio_original = to_utc_datetime(actividad.fecha_inicio)
     cambia_fecha_inicio = (
@@ -60,6 +103,11 @@ def actualizar_actividad(
             raise ActivityUpdateError(str(exc)) from exc
 
         asistencia.invalidar_accesos_docente(db, actividad.id)
+        detalle_campos = (
+            f" Cambios: {'; '.join(detalles_cambio)}."
+            if detalles_cambio
+            else ""
+        )
         notifications.notify_many_best_effort(
             db,
             lambda: (
@@ -67,7 +115,8 @@ def actualizar_actividad(
                     enr.user,
                     (
                         f"La actividad '{actividad.titulo}' fue cancelada y republicada "
-                        f"para el {nueva_actividad.fecha_inicio.strftime('%d/%m/%Y %H:%M')}. "
+                        f"para el {to_local_datetime(nueva_actividad.fecha_inicio):%d/%m/%Y %H:%M}."
+                        f"{detalle_campos} "
                         f"Si querés participar, inscribite en la nueva actividad "
                         f"(#{nueva_actividad.id}); tu baja no tuvo penalización."
                     ),
@@ -106,7 +155,7 @@ def actualizar_actividad(
     if cambia_fecha_inicio:
         inscripcion.rearmar_recordatorios(db, actividad.id)
 
-    if estaba_publicada:
+    if estaba_publicada and detalles_cambio:
         if tipo_cambio == "reprogramacion":
             detalle_cambio = (
                 " fue reprogramada; podés darte de baja sin penalización."
@@ -117,10 +166,15 @@ def actualizar_actividad(
             )
         else:
             detalle_cambio = " fue actualizada."
+        detalle_campos = (
+            f" Cambios: {'; '.join(detalles_cambio)}."
+            if detalles_cambio
+            else ""
+        )
         mensaje = (
-            f"La actividad '{actividad.titulo}'{detalle_cambio} "
+            f"La actividad '{actividad.titulo}'{detalle_cambio}{detalle_campos} "
             f"Revisá los nuevos datos (fecha "
-            f"{actividad.fecha_inicio.strftime('%d/%m/%Y %H:%M')})."
+            f"{to_local_datetime(actividad.fecha_inicio):%d/%m/%Y %H:%M})."
         )
         notifications.notify_many_best_effort(
             db,
