@@ -210,6 +210,10 @@
           "X-Requested-With": "fetch",
         },
       });
+      const dialogoActividad = form.closest("[data-actividad-modal]");
+      if (dialogoActividad instanceof HTMLDialogElement && dialogoActividad.open) {
+        dialogoActividad.close();
+      }
       await updatePageFromResponse(response);
     } catch (error) {
       console.error("No se pudo completar acción del formulario:", error);

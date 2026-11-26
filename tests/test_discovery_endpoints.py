@@ -12,6 +12,7 @@ from app.models import (
     INSCRIPCION_ALTA,
     INSCRIPCION_BAJA,
     Inscripcion,
+    SuscripcionCupo,
 )
 from app.security import hash_password
 from app.services.inscripcion import (
@@ -520,3 +521,60 @@ def test_activity_sort_links_preserve_filters_and_toggle_direction(
     assert response.status_code == 200
     assert "tipo=virtual&amp;sort=cupo&amp;direction=asc" in response.text
     assert "aria-pressed=\"true\"" in response.text
+
+
+def test_full_activity_can_be_subscribed_and_unsubscribed_from_catalog(
+    student_flow_client, actividad_factory, user_factory
+):
+    client, db_session, user, carrera = student_flow_client
+    activity = actividad_factory(
+        estado=ESTADO_PUBLICADA,
+        cupo_max=1,
+        fecha_inicio=datetime.now(timezone.utc)
+        + timedelta(hours=_hours_before_start_for_open_unpenalized_activity() + 24),
+        carreras=[carrera],
+    )
+    inscripto = user_factory(email="ocupante@example.com")
+    db_session.add(
+        Inscripcion(
+            actividad_id=activity.id,
+            user_id=inscripto.id,
+            estado=INSCRIPCION_ALTA,
+        )
+    )
+    db_session.commit()
+
+    listado = client.get("/actividades")
+    detalle_modal = client.get(f"/actividades/{activity.id}/modal")
+    activar = client.post(
+        f"/actividades/{activity.id}/notificaciones-cupo",
+        data={"activar": "true"},
+    )
+    db_session.expire_all()
+    suscripcion = (
+        db_session.query(SuscripcionCupo)
+        .filter_by(actividad_id=activity.id, user_id=user.id)
+        .one()
+    )
+    listado_activado = client.get(activar.headers["location"])
+    assert suscripcion.activo is True
+    assert "Te avisaremos si se libera un cupo en Actividad" in listado_activado.text
+    assert 'aria-pressed="true"' in listado_activado.text
+
+    desactivar = client.post(
+        f"/actividades/{activity.id}/notificaciones-cupo",
+        data={"activar": "false"},
+    )
+    db_session.refresh(suscripcion)
+    listado_desactivado = client.get(desactivar.headers["location"])
+
+    assert "Notificarme" in listado.text
+    assert "data-actividad-modal" in listado.text
+    assert detalle_modal.status_code == 200
+    assert "Descripción de prueba" in detalle_modal.text
+    assert "Notificarme" in detalle_modal.text
+    assert activar.status_code == 303
+    assert desactivar.status_code == 303
+    assert suscripcion.activo is False
+    assert "Notificaciones para Actividad" in listado_desactivado.text
+    assert 'aria-pressed="false"' in listado_desactivado.text

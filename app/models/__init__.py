@@ -23,6 +23,7 @@ from .email import (
 from .sesion_asistencia import SesionAsistencia
 from .respuesta_encuesta import RespuestaEncuesta
 from .ventana_asistencia import VentanaAsistencia
+from .suscripcion_cupo import SuscripcionCupo
 
 
 __all__ = [
@@ -50,5 +51,6 @@ __all__ = [
 	"TipoCarrera",
 	"User",
 	"VentanaAsistencia",
+	"SuscripcionCupo",
 
 ]

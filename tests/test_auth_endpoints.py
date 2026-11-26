@@ -354,6 +354,7 @@ def test_student_can_save_notification_preferences(
     assert 'name="recibir_emails_recordatorio_actividad"' in profile_response.text
     assert 'name="recibir_notificaciones_confirmacion_inscripcion"' in profile_response.text
     assert 'name="recibir_emails_confirmacion_inscripcion"' in profile_response.text
+    assert 'name="recibir_emails_cupo_liberado"' in profile_response.text
 
     update_response = client.post(
         "/perfil",
@@ -369,6 +370,7 @@ def test_student_can_save_notification_preferences(
         data={
             "recibir_notificaciones_recordatorio_actividad": "true",
             "recibir_emails_confirmacion_inscripcion": "true",
+            "recibir_emails_cupo_liberado": "true",
         },
     )
 
@@ -378,6 +380,12 @@ def test_student_can_save_notification_preferences(
     assert user.recibir_emails_recordatorio_actividad is False
     assert user.recibir_notificaciones_confirmacion_inscripcion is False
     assert user.recibir_emails_confirmacion_inscripcion is True
+    assert user.recibir_emails_cupo_liberado is True
+
+    response = client.post("/perfil/notificaciones", data={})
+    assert response.status_code == 303
+    db_session.refresh(user)
+    assert user.recibir_emails_cupo_liberado is False
 
 
 def test_non_student_cannot_update_notification_preferences(

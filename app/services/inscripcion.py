@@ -97,9 +97,16 @@ def unenroll(
     *,
     now: datetime | None = None,
 ) -> bool:
-    actividad = db.get(Actividad, actividad_id)
+    actividad = db.execute(
+        select(Actividad)
+        .where(Actividad.id == actividad_id)
+        .with_for_update()
+    ).scalar_one_or_none()
     if actividad is None:
         raise ActividadNoEncontradaError("La actividad no existe.")
+    from app.services.actividades import cupo_info
+
+    cupo_estaba_lleno = cupo_info(db, actividad)["full"]
     enr = active_enrollment(db, actividad_id, user_id)
     if not enr:
         raise EnrollError("No estás inscripto en esta actividad.")
@@ -132,6 +139,10 @@ def unenroll(
             ),
         )
     db.commit()
+    if cupo_estaba_lleno:
+        from app.services.notificaciones_cupo import notificar_cupo_liberado
+
+        notificar_cupo_liberado(db, actividad_id)
     return penalizar
 
 

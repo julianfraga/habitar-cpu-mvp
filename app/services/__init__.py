@@ -13,6 +13,7 @@ from app.services import mailing
 from app.services import mensajes
 from app.services import notifications
 from app.services import activity_updates
+from app.services import notificaciones_cupo
 __all__ = [
     "actividades",
     "activity_updates",
@@ -29,4 +30,5 @@ __all__ = [
     "mailing",
     "mensajes",
     "notifications",
+    "notificaciones_cupo",
 ]

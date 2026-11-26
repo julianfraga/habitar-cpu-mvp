@@ -28,8 +28,8 @@ Alta de estudiante nuevo: usar un legajo del padrón demo (`1003`-`1008`, `2001`
 | Épica | Implementado |
 |---|---|
 | E-01 Autenticación y perfil | Signup con verificación de legajo (SIU mock), login, onboarding inicial (contraseña y carrera), roles, perfil |
-| E-02 Descubrimiento | Listado + filtros (fecha/tipo/créditos/cupo), detalle |
-| E-03 Inscripción | Inscripción 1-click, **control de cupo transaccional**, baja, confirmación mail+in-app |
+| E-02 Descubrimiento | Listado + filtros (fecha/tipo/créditos/cupo), detalle modal y suscripción a avisos por cupo liberado |
+| E-03 Inscripción | Inscripción 1-click, **control de cupo transaccional**, baja, confirmación mail+in-app y aviso a suscriptores cuando se libera cupo |
 | E-04 Recordatorios | "Mis próximas actividades", recordatorio y mail 48 h antes (configurable), con margen de baja sin penalización, FAQ editable |
 | E-05 Asistencia QR | QR estable por actividad tras el cierre de inscripción; check-in entre 30 min antes y 6 h después del inicio |
 | E-06 Encuesta | Encuesta de satisfacción post-asistencia |

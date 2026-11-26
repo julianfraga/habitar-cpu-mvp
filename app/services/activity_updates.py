@@ -8,7 +8,14 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import Actividad, ESTADO_PUBLICADA
-from app.services import actividades, asistencia, credits, inscripcion, notifications
+from app.services import (
+    actividades,
+    asistencia,
+    credits,
+    inscripcion,
+    notifications,
+    notificaciones_cupo,
+)
 from app.services.actividades import ActividadContext
 from app.services.parsing import formatear_duracion, to_local_datetime, to_utc_datetime
 
@@ -76,6 +83,8 @@ def actualizar_actividad(
     now: datetime | None = None,
 ) -> ActivityUpdateResult:
     estaba_publicada = actividad.estado == ESTADO_PUBLICADA
+    cupo_anterior = actividad.cupo_max
+    cupo_estaba_lleno = actividades.cupo_info(db, actividad)["full"]
     detalles_cambio = _detalles_cambios_actividad(actividad, contexto)
     current_time = to_utc_datetime(now or datetime.now(timezone.utc))
     inicio_original = to_utc_datetime(actividad.fecha_inicio)
@@ -143,6 +152,13 @@ def actualizar_actividad(
         actividades.update(db, actividad, contexto)
     except ValueError as exc:
         raise ActivityUpdateError(str(exc)) from exc
+
+    if (
+        estaba_publicada
+        and cupo_estaba_lleno
+        and contexto.cupo_max > cupo_anterior
+    ):
+        notificaciones_cupo.notificar_cupo_liberado(db, actividad.id)
 
     if estaba_publicada and tipo_cambio == "reprogramacion":
         actividad.reprogramada_corto_plazo = True

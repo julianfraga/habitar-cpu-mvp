@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "student/_macros.html" import formulario_suscripcion_cupo with context %}
 {% block title %}Actividades{% endblock %}
 {% block content %}
 <h1 class="type-heading weight-bold mb-4">Actividades disponibles</h1>
@@ -47,7 +48,15 @@
   <div class="surface-card radius-panel elevation-card p-4 flex flex-col sm:flex-row sm:items-center gap-3">
     <div class="flex-1">
       <div class="flex items-center gap-2">
-        <h2 class="weight-semibold type-subheading">{{ r.a.titulo }}</h2>
+        <h2 class="weight-semibold type-subheading">
+          <a
+            href="{{ url_for('actividad_detail', actividad_id=r.a.id).path }}"
+            data-actividad-detalle
+            data-modal-url="{{ url_for('actividad_detail_modal', actividad_id=r.a.id).path }}"
+            aria-haspopup="dialog"
+            class="hover-text-underline"
+          >{{ r.a.titulo }}</a>
+        </h2>
         <span class="type-caption px-2 py-0.5 radius-pill {% if r.a.tipo=='virtual' %}surface-info-strong text-info-strong{% else %}surface-warning text-warning{% endif %}">{{ r.a.tipo }}</span>
         {% if r.a.finalizada %}
           <span class="type-caption px-2 py-0.5 radius-pill surface-brand-soft text-link-strong weight-medium">finalizada</span>
@@ -64,9 +73,107 @@
     <div class="flex items-center gap-2">
       {% if r.enrolled %}<span class="text-success type-body-small weight-medium inline-flex items-center gap-1"><i data-lucide="check" class="w-4 h-4"></i> Inscripto</span>{% endif %}
       {% if r.cupo.full and not r.enrolled %}<span class="text-danger-bright type-body-small">Sin cupo</span>{% endif %}
-      <a href="{{ url_for('actividad_detail', actividad_id=r.a.id).path }}" class="surface-dark-strong surface-dark-hover text-on-contrast radius-control px-4 py-2 type-body-small">Ver detalle</a>
+      {% if user.rol == 'estudiante' and r.suscripto and not r.enrolled %}
+        {{ formulario_suscripcion_cupo(r.a, true) }}
+      {% elif user.rol == 'estudiante' and r.cupo.full and not r.enrolled and not r.baja_penalizada_previa %}
+        {% if not r.a.finalizada and not r.a.inscripcion_cerrada %}
+          {{ formulario_suscripcion_cupo(r.a, false) }}
+        {% else %}
+          <span class="text-muted type-body-small">Inscripción cerrada</span>
+        {% endif %}
+      {% elif user.rol == 'estudiante' and r.cupo.full and not r.enrolled %}
+        <span class="text-muted type-body-small">No disponible para reinscripción</span>
+      {% else %}
+        <a
+          href="{{ url_for('actividad_detail', actividad_id=r.a.id).path }}"
+          data-actividad-detalle
+          data-modal-url="{{ url_for('actividad_detail_modal', actividad_id=r.a.id).path }}"
+          aria-haspopup="dialog"
+          class="surface-dark-strong surface-dark-hover text-on-contrast radius-control px-4 py-2 type-body-small"
+        >Ver detalle</a>
+      {% endif %}
     </div>
   </div>
   {% endfor %}
 </div>
+
+<dialog
+  data-actividad-modal
+  aria-label="Detalle de actividad"
+  class="m-0 h-screen w-screen max-h-none max-w-none border-0 bg-transparent p-0 backdrop:bg-slate-950/60 backdrop:backdrop-blur-sm"
+>
+  <div data-modal-backdrop class="flex min-h-full items-center justify-center p-4">
+    <section class="surface-card radius-card elevation-floating relative max-h-[90vh] w-full max-w-3xl overflow-y-auto p-6 sm:p-8" aria-modal="true" role="document">
+      <button
+        type="button"
+        data-close-actividad-modal
+        aria-label="Cerrar detalle"
+        class="absolute right-4 top-4 surface-page-hover radius-pill px-2 py-1 type-subheading"
+      >×</button>
+      <div data-actividad-modal-contenido aria-live="polite"></div>
+    </section>
+  </div>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  if (!window.habitarActividadModalRegistrado) {
+    window.habitarActividadModalRegistrado = true;
+
+    document.addEventListener("click", async (event) => {
+      const elemento = event.target instanceof Element ? event.target : null;
+      const enlace = elemento?.closest("a[data-actividad-detalle]");
+      if (enlace instanceof HTMLAnchorElement) {
+        const dialogo = document.querySelector("[data-actividad-modal]");
+        const contenido = dialogo?.querySelector("[data-actividad-modal-contenido]");
+        if (!(dialogo instanceof HTMLDialogElement) || !contenido) return;
+
+        event.preventDefault();
+        contenido.textContent = "Cargando actividad...";
+        dialogo.showModal();
+        document.body.classList.add("overflow-hidden");
+        try {
+          const respuesta = await fetch(enlace.dataset.modalUrl || enlace.href, {
+            credentials: "same-origin",
+            headers: {
+              Accept: "text/html",
+              "X-Requested-With": "fetch",
+            },
+          });
+          if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+          contenido.innerHTML = await respuesta.text();
+          dialogo.querySelector("[data-close-actividad-modal]")?.focus();
+          if (window.lucide) window.lucide.createIcons();
+        } catch (error) {
+          console.error("No se pudo cargar el detalle de actividad:", error);
+          contenido.textContent = "No se pudo cargar el detalle de la actividad.";
+          window.showToast?.("No se pudo cargar el detalle de la actividad.");
+        }
+        return;
+      }
+
+      const cerrar = elemento?.closest("[data-close-actividad-modal]");
+      const dialogo = document.querySelector("[data-actividad-modal]");
+      if (cerrar && dialogo instanceof HTMLDialogElement) dialogo.close();
+
+      const fondo = elemento?.closest("[data-modal-backdrop]");
+      if (fondo && event.target === fondo && dialogo instanceof HTMLDialogElement) {
+        dialogo.close();
+      }
+    });
+
+    document.addEventListener("close", (event) => {
+      if (event.target instanceof HTMLDialogElement && event.target.matches("[data-actividad-modal]")) {
+        document.body.classList.remove("overflow-hidden");
+      }
+    }, true);
+
+    document.addEventListener("cancel", (event) => {
+      if (event.target instanceof HTMLDialogElement && event.target.matches("[data-actividad-modal]")) {
+        document.body.classList.remove("overflow-hidden");
+      }
+    }, true);
+  }
+</script>
 {% endblock %}

@@ -26,6 +26,8 @@ def canales_habilitados(
             user.recibir_notificaciones_confirmacion_inscripcion,
             user.recibir_emails_confirmacion_inscripcion,
         )
+    if motivo_correo == MotivoEmail.CUPO_LIBERADO:
+        return True, user.recibir_emails_cupo_liberado
     return True, True
 
 

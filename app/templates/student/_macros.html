@@ -1,0 +1,12 @@
+{% macro formulario_suscripcion_cupo(actividad, suscripto) %}
+  <form method="post" action="{{ url_for('alternar_suscripcion_cupo', actividad_id=actividad.id).path }}">
+    <input type="hidden" name="activar" value="{{ 'false' if suscripto else 'true' }}">
+    <button
+      type="submit"
+      aria-pressed="{{ 'true' if suscripto else 'false' }}"
+      class="{{ 'border-width border-danger-strong text-danger surface-danger-soft-hover' if suscripto else 'surface-brand surface-brand-hover text-on-contrast' }} radius-control px-4 py-2 type-body-small weight-medium"
+    >
+      {{ 'Desactivar notificación' if suscripto else 'Notificarme' }}
+    </button>
+  </form>
+{% endmacro %}

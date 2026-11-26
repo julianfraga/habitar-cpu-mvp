@@ -44,6 +44,9 @@ class User(Base):
     recibir_emails_confirmacion_inscripcion: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False, server_default=text("true")
     )
+    recibir_emails_cupo_liberado: Mapped[bool] = mapped_column(
+        Boolean, default=True, nullable=False, server_default=text("true")
+    )
 
     persona: Mapped["Persona"] = relationship(back_populates="usuario", uselist=False)
     estudiante: Mapped["Estudiante | None"] = relationship(
