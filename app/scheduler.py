@@ -13,6 +13,7 @@ from app.models import (
     ESTADO_PUBLICADA,
     Inscripcion,
     INSCRIPCION_ALTA,
+    MotivoEmail,
     Notification,
 )
 from app.services.asistencia import procesar_mails_actividades_cerradas
@@ -62,7 +63,12 @@ def send_reminders() -> None:
                 db.add(Notification(user_id=enr.user_id, mensaje=msg))
                 db.commit()
                 if enr.user and enr.user.email:
-                    send_email(enr.user.email, "Recordatorio de actividad", msg)
+                    send_email(
+                        enr.user.email,
+                        "Recordatorio de actividad",
+                        msg,
+                        motivo=MotivoEmail.RECORDATORIO_ACTIVIDAD,
+                    )
                 sent += 1
         if sent:
             logger.info("Sent %d actividad reminders", sent)

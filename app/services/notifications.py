@@ -7,17 +7,26 @@ from collections.abc import Callable, Iterable
 from sqlalchemy.orm import Session
 
 from app.services.mailing import send_email
-from app.models import Notification, User
+from app.models import MotivoEmail, Notification, User
 from app.services.mensajes import unread_count as unread_messages_count
 
 logger = logging.getLogger("habitar.notifications")
 
 
-def notify(db: Session, user: User, mensaje: str, *, email_subject: str | None = None) -> None:
+def notify(
+    db: Session,
+    user: User,
+    mensaje: str,
+    *,
+    email_subject: str | None = None,
+    motivo_correo: MotivoEmail | None = None,
+) -> None:
     """Create an in-app notification and optionally email the user."""
     db.add(Notification(user_id=user.id, mensaje=mensaje))
     if email_subject and user.email:
-        send_email(user.email, email_subject, mensaje)
+        if motivo_correo is None:
+            raise ValueError("motivo_correo es obligatorio al enviar un email.")
+        send_email(user.email, email_subject, mensaje, motivo=motivo_correo)
 
 
 def notify_many_best_effort(
@@ -25,11 +34,18 @@ def notify_many_best_effort(
     notifications: Callable[[], Iterable[tuple[User, str]]],
     *,
     email_subject: str,
+    motivo_correo: MotivoEmail,
     context: str,
 ) -> None:
     try:
         for user, message in notifications():
-            notify(db, user, message, email_subject=email_subject)
+            notify(
+                db,
+                user,
+                message,
+                email_subject=email_subject,
+                motivo_correo=motivo_correo,
+            )
         db.commit()
     except Exception:
         logger.exception("Could not save or send notifications: %s", context)

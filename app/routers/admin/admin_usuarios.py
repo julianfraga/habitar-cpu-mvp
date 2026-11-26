@@ -84,7 +84,8 @@ async def generacion_usuarios(
             # mailing
             background_tasks.add_task(
                 services.mailing.enviar_mails_verificacion,
-                contenido = notificaciones_mail
+                notificaciones_mail,
+                motivo=services.mailing.MotivoEmail.ALTA_INICIAL,
             )
 
     except ValueError as e:

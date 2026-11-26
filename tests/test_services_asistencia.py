@@ -87,7 +87,7 @@ def test_enrollment_closure_emails_roster_qr_code_and_close_link(
 
     sent = []
 
-    def record_email(to, subject, body, *, attachments=None):
+    def record_email(to, subject, body, *, motivo, attachments=None):
         sent.append((to, subject, body, attachments))
         return True
 

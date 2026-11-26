@@ -19,6 +19,7 @@ from app.models import (
     Docente,
     Inscripcion,
     Estudiante,
+    MotivoEmail,
     User,
     VentanaAsistencia,
     ESTADO_CREDITOS_ACREDITADO,
@@ -281,6 +282,7 @@ def _enviar_correos_docentes(
             email,
             f"Inscripción cerrada: {titulo_actividad}",
             body,
+            motivo=MotivoEmail.DETALLES_CIERRE_ASISTENCIA,
             attachments=[attachment],
         ):
             notified_emails.add(email)

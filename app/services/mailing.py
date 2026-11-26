@@ -1,14 +1,28 @@
-"""Email delivery through SMTP or development-mode logging."""
+"""Envío de correos por SMTP o registro en consola durante el desarrollo."""
 from __future__ import annotations
 
 import asyncio
 import logging
 import smtplib
+from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+from email.utils import parseaddr
+
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from app import services
 from app.config import settings
 from app.database import SessionLocal
+from app.models import (
+    Persona,
+    CatalogoMotivoEmail,
+    MotivoEmail,
+    RegistroEmail,
+    RemitenteEmail,
+    User,
+)
 
 logger = logging.getLogger("habitar.email")
 
@@ -18,42 +32,187 @@ def send_email(
     subject: str,
     body: str,
     *,
+    motivo: MotivoEmail,
     attachments: list[tuple[str, bytes, str]] | None = None,
 ) -> bool:
-    if settings.ENVIRONMENT == "development":
-        logger.info("EMAIL (console backend) -> %s | %s", to, subject, body)
-        return True
-
-    if not settings.SMTP_HOST:
-        logger.warning("Email not sent because SMTP_HOST is not configured.")
+    es_consola = settings.ENVIRONMENT == "development"
+    if not es_consola and not settings.SMTP_HOST:
+        logger.warning("No se envió el correo: falta configurar SMTP_HOST.")
         return False
 
-    msg = EmailMessage()
-    msg["From"] = settings.SMTP_FROM
-    msg["To"] = to
-    msg["Subject"] = subject
-    msg.set_content(body)
-    for filename, content, content_type in attachments or []:
-        maintype, subtype = content_type.split("/", 1)
-        msg.add_attachment(
-            content,
-            maintype=maintype,
-            subtype=subtype,
-            filename=filename,
+    remitente_direccion = (
+        parseaddr(settings.SMTP_FROM.strip())[1].lower()
+        or settings.SMTP_USER.strip()
+        or "(consola-desarrollo)"
+    )
+    db = SessionLocal()
+    try:
+        remitente = _obtener_remitente_bloqueado(db, remitente_direccion)
+        motivo_registrado = (
+            db.query(CatalogoMotivoEmail)
+            .filter(CatalogoMotivoEmail.codigo == motivo.value)
+            .one_or_none()
+        )
+        if motivo_registrado is None:
+            raise RuntimeError(f"Motivo de correo no registrado: {motivo.value}")
+
+        fecha_actual = datetime.now(timezone.utc)
+        filtros_contador = (
+            RegistroEmail.remitente_id == remitente.id,
+            RegistroEmail.estado.in_(("pendiente", "enviado")),
+        )
+        cantidad_ultima_hora = (
+            db.query(func.count(RegistroEmail.id))
+            .filter(
+                *filtros_contador,
+                RegistroEmail.fecha >= fecha_actual - timedelta(hours=1),
+            )
+            .scalar()
+        )
+        cantidad_ultimo_dia = (
+            db.query(func.count(RegistroEmail.id))
+            .filter(
+                *filtros_contador,
+                RegistroEmail.fecha >= fecha_actual - timedelta(days=1),
+            )
+            .scalar()
         )
 
-    try:
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
-            server.starttls()
-            if settings.SMTP_USER:
-                server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-            server.send_message(msg)
-        return True
-    except Exception as exc:  # noqa: BLE001 - email must never crash a request
-        logger.warning("Failed to send email to %s: %s", to, exc)
+        if cantidad_ultima_hora >= settings.SMTP_MAX_POR_HORA:
+            logger.warning(
+                "Límite horario de correos alcanzado para %s (máximo %s).",
+                remitente_direccion,
+                settings.SMTP_MAX_POR_HORA,
+            )
+            db.rollback()
+            db.close()
+            return False
+        if cantidad_ultimo_dia >= settings.SMTP_MAX_DIARIO:
+            logger.warning(
+                "Límite diario de correos alcanzado para %s (máximo %s).",
+                remitente_direccion,
+                settings.SMTP_MAX_DIARIO,
+            )
+            db.rollback()
+            db.close()
+            return False
+
+        destinatario_user_id = (
+            db.query(User.id)
+            .join(Persona, User.persona_id == Persona.id)
+            .filter(func.lower(Persona.email) == to.strip().lower())
+            .scalar()
+        )
+        registro = RegistroEmail(
+            remitente_id=remitente.id,
+            destinatario_email=to,
+            destinatario_user_id=destinatario_user_id,
+            motivo_id=motivo_registrado.id,
+            fecha=fecha_actual,
+            estado="pendiente",
+        )
+        db.add(registro)
+        db.commit()
+        registro_id = registro.id
+    except Exception:
+        db.rollback()
+        db.close()
+        logger.exception("No se pudo reservar el correo; no se envió.")
         return False
 
-def enviar_mails_verificacion(contenido:list[dict]) -> None:
+    if es_consola:
+        logger.info("CORREO (consola) -> %s | %s | %s", to, subject, body)
+    else:
+        try:
+            msg = EmailMessage()
+            msg["From"] = settings.SMTP_FROM
+            msg["To"] = to
+            msg["Subject"] = subject
+            msg.set_content(body)
+            for filename, content, content_type in attachments or []:
+                maintype, subtype = content_type.split("/", 1)
+                msg.add_attachment(
+                    content,
+                    maintype=maintype,
+                    subtype=subtype,
+                    filename=filename,
+                )
+
+            with smtplib.SMTP(
+                settings.SMTP_HOST, settings.SMTP_PORT, timeout=15
+            ) as server:
+                server.starttls()
+                if settings.SMTP_USER:
+                    server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+                server.send_message(msg)
+        except Exception as exc:  # noqa: BLE001 - email must never crash a request
+            logger.warning("Falló el envío de correo a %s: %s", to, exc)
+            _actualizar_estado_correo(db, registro_id, "fallido")
+            return False
+
+    if not _actualizar_estado_correo(db, registro_id, "enviado"):
+        logger.error(
+            "Correo aceptado por el servidor, pero no se pudo registrar su estado: %s.",
+            to,
+        )
+    return True
+
+
+def _obtener_remitente_bloqueado(
+    db: Session, direccion: str
+) -> RemitenteEmail:
+    remitente = (
+        db.query(RemitenteEmail)
+        .filter(RemitenteEmail.direccion == direccion)
+        .with_for_update()
+        .one_or_none()
+    )
+    if remitente is not None:
+        return remitente
+
+    remitente = RemitenteEmail(direccion=direccion)
+    db.add(remitente)
+    try:
+        db.flush()
+        return remitente
+    except IntegrityError:
+        db.rollback()
+        return (
+            db.query(RemitenteEmail)
+            .filter(RemitenteEmail.direccion == direccion)
+            .with_for_update()
+            .one()
+        )
+
+
+def _actualizar_estado_correo(
+    db: Session, registro_id: int, estado: str
+) -> bool:
+    try:
+        registro = db.get(RegistroEmail, registro_id)
+        if registro is None:
+            raise RuntimeError(f"No existe el registro de correo {registro_id}.")
+        registro.estado = estado
+        if estado == "enviado":
+            registro.fecha = datetime.now(timezone.utc)
+        db.commit()
+        return True
+    except Exception:
+        db.rollback()
+        logger.exception(
+            "No se pudo registrar el correo %s con estado %s.",
+            registro_id,
+            estado,
+        )
+        return False
+    finally:
+        db.close()
+
+
+def enviar_mails_verificacion(
+    contenido: list[dict], *, motivo: MotivoEmail
+) -> int:
+    cantidad_fallidos = 0
     for usuario in contenido:
         acceso = (
             f"ingresá a {settings.PUBLIC_BASE_URL.rstrip('/')}"
@@ -65,18 +224,30 @@ def enviar_mails_verificacion(contenido:list[dict]) -> None:
             f"con tu dirección de correo {usuario['email']} y contraseña "
             f"{usuario['password_temporal']}"
         )
-        send_email(
+        enviado = send_email(
             to=usuario["email"],
             subject="HABITAR DIGITAL - Alta de usuario",
             body=cuerpo,
+            motivo=motivo,
         )
+        if not enviado:
+            cantidad_fallidos += 1
+    return cantidad_fallidos
 
 
 def _reenviar_credenciales(user_id: int) -> None:
     with SessionLocal() as db:
         payload = services.identity.regenerar_credenciales_usuario(db, user_id)
-    enviar_mails_verificacion([payload])
-    logger.info("Credenciales regeneradas y enviadas para user_id=%s", user_id)
+    cantidad_fallidos = enviar_mails_verificacion(
+        [payload], motivo=MotivoEmail.REENVIO_CREDENCIALES
+    )
+    if cantidad_fallidos:
+        logger.warning(
+            "No se pudieron reenviar las credenciales de user_id=%s.",
+            user_id,
+        )
+    else:
+        logger.info("Credenciales reenviadas para user_id=%s.", user_id)
 
 
 async def reenviar_credenciales_async(user_id: int) -> None:
@@ -84,4 +255,7 @@ async def reenviar_credenciales_async(user_id: int) -> None:
     try:
         await asyncio.to_thread(_reenviar_credenciales, user_id)
     except Exception:
-        logger.exception("Error al regenerar o reenviar credenciales para user_id=%s", user_id)
+        logger.exception(
+            "Error al regenerar o reenviar credenciales para user_id=%s",
+            user_id,
+        )

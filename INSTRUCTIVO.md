@@ -93,6 +93,9 @@ renuevan los accesos para la actividad nueva y se envía su roster vigente
   se eliminan sesiones anteriores y se restablece el estado de cierre manual.
 - Los fallos de SMTP se registran como fallos de entrega; no se considera
   enviado un correo que `send_email` no pudo entregar.
+- Los topes `SMTP_MAX_POR_HORA` y `SMTP_MAX_DIARIO` se aplican por remitente
+  sobre ventanas móviles de 60 minutos y 24 horas. El registro conserva
+  destinatario, motivo, fecha y estado de cada intento.
 
 ## Diagramas de flujo
 

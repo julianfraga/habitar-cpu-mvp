@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.models import (
     Actividad,
+    MotivoEmail,
     ESTADO_PUBLICADA,
     Estudiante,
     Inscripcion,
@@ -156,6 +157,7 @@ def revocar_penalizaciones_reprogramacion(
                 "debido a su reprogramación. Ya podés volver a inscribirte."
             ),
             email_subject="Penalización anulada por reprogramación",
+            motivo_correo=MotivoEmail.REVOCACION_PENALIZACION,
         )
     if inscripciones:
         db.commit()

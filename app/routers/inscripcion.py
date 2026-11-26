@@ -48,6 +48,7 @@ def inscribir(
             )
         ],
         email_subject="Confirmación de inscripción",
+        motivo_correo=services.mailing.MotivoEmail.CONFIRMACION_INSCRIPCION,
         context=f"confirmación de inscripción user={user.id} actividad={actividad.id}",
     )
     return redirect_to(

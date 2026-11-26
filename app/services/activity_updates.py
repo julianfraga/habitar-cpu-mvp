@@ -75,6 +75,7 @@ def actualizar_actividad(
                 for enr in inscriptos_anteriores
             ),
             email_subject="Actividad cancelada y republicada",
+            motivo_correo=notifications.MotivoEmail.ACTIVIDAD_CANCELADA_REPUBLICADA,
             context=f"cancelación y republicación de actividad {actividad.id}",
         )
         enviados, fallidos = (
@@ -128,6 +129,7 @@ def actualizar_actividad(
                 for enr in inscripcion.inscriptos(db, actividad.id)
             ),
             email_subject="Cambios en una actividad inscripta",
+            motivo_correo=notifications.MotivoEmail.ACTIVIDAD_ACTUALIZADA,
             context=f"actualización de actividad {actividad.id}",
         )
 

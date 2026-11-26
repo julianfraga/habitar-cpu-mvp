@@ -1,4 +1,4 @@
-from app.models import Notification
+from app.models import MotivoEmail, Notification
 from app.services import notifications
 
 
@@ -22,13 +22,28 @@ def test_notify_sends_email_only_when_subject_is_provided(
     monkeypatch.setattr(
         notifications,
         "send_email",
-        lambda to, subject, body: sent.append((to, subject, body)),
+        lambda to, subject, body, *, motivo: sent.append(
+            (to, subject, body, motivo)
+        ),
     )
 
-    notifications.notify(db_session, user, "Recordatorio", email_subject="Actividad próxima")
+    notifications.notify(
+        db_session,
+        user,
+        "Recordatorio",
+        email_subject="Actividad próxima",
+        motivo_correo=MotivoEmail.RECORDATORIO_ACTIVIDAD,
+    )
     db_session.commit()
 
-    assert sent == [("ana@example.com", "Actividad próxima", "Recordatorio")]
+    assert sent == [
+        (
+            "ana@example.com",
+            "Actividad próxima",
+            "Recordatorio",
+            MotivoEmail.RECORDATORIO_ACTIVIDAD,
+        )
+    ]
 
 
 def test_unread_count_excludes_read_notifications(db_session, user_factory):

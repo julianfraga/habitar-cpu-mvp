@@ -13,6 +13,13 @@ from .inscripcion import Inscripcion
 from .notification import Notification
 from .mensaje import Mensaje, MensajeLectura
 from .password_reset import PasswordReset
+from .email import (
+    MOTIVOS_EMAIL,
+    CatalogoMotivoEmail,
+    MotivoEmail,
+    RegistroEmail,
+    RemitenteEmail,
+)
 from .sesion_asistencia import SesionAsistencia
 from .respuesta_encuesta import RespuestaEncuesta
 from .ventana_asistencia import VentanaAsistencia
@@ -33,6 +40,11 @@ __all__ = [
 	"Mensaje",
 	"MensajeLectura",
 	"PasswordReset",
+	"CatalogoMotivoEmail",
+	"MotivoEmail",
+	"MOTIVOS_EMAIL",
+	"RegistroEmail",
+	"RemitenteEmail",
 	"SesionAsistencia",
 	"RespuestaEncuesta",
 	"TipoCarrera",

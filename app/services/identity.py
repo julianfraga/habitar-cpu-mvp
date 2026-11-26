@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models import (
     Estudiante,
+    MotivoEmail,
     PasswordReset,
     Persona,
     ROL_ESTUDIANTE,
@@ -88,6 +89,7 @@ def enviar_codigo_restablecer_pw(db:Session, email:str, secret_key:str):
                 f"Tu código para restablecer la contraseña es: {reset_code}\n"
                 "El código vence en 15 minutos y se puede usar una sola vez."
             ),
+            motivo=MotivoEmail.RESTABLECIMIENTO_CONTRASENA,
         )
     mensaje=(
             "Si existe una cuenta de estudiante con ese email, recibirás "

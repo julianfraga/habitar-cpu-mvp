@@ -8,8 +8,10 @@ from app.database import Base
 from app.models import (
     Actividad,
     Carrera,
+    MOTIVOS_EMAIL,
     ESTADO_BORRADOR,
     Docente,
+    CatalogoMotivoEmail,
     Estudiante,
     Persona,
     TipoCarrera,
@@ -31,6 +33,10 @@ def db_session():
             [
                 TipoCarrera(id=1, nombre="Grado"),
                 TipoCarrera(id=2, nombre="Posgrado"),
+                *[
+                    CatalogoMotivoEmail(codigo=code.value, descripcion=label)
+                    for code, label in MOTIVOS_EMAIL.items()
+                ],
             ]
         )
         session.commit()

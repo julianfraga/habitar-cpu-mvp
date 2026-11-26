@@ -39,10 +39,15 @@ def test_user_import_creates_account_and_sends_its_temporary_password(
 ):
     client, db_session = admin_client
     sent_emails = []
+
+    def registrar_correo(to, subject, body, *, motivo):
+        sent_emails.append((to, subject, body, motivo))
+        return True
+
     monkeypatch.setattr(
         services.mailing,
         "send_email",
-        lambda to, subject, body: sent_emails.append((to, subject, body)),
+        registrar_correo,
     )
 
     response = client.post(
@@ -74,10 +79,11 @@ def test_user_import_creates_account_and_sends_its_temporary_password(
     assert student.apellido == "Pérez"
     assert len(sent_emails) == 1
 
-    to, subject, body = sent_emails[0]
+    to, subject, body, motivo = sent_emails[0]
     assert to == student.email
     assert subject == "HABITAR DIGITAL - Alta de usuario"
     assert "Hola Ana Pérez" in body
+    assert motivo == services.mailing.MotivoEmail.ALTA_INICIAL
     assert "ana@example.com" in body
     temporary_password = body.rsplit("contraseña ", maxsplit=1)[1]
     assert len(temporary_password) == 6
