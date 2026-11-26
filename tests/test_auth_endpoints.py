@@ -338,6 +338,61 @@ def test_onboarding_form_redirects_completed_student(auth_client, carrera_factor
     assert response.headers["location"] == "/"
 
 
+def test_student_can_save_notification_preferences(
+    auth_client, db_session, carrera_factory
+):
+    client, user = auth_client
+    user.carrera_id = carrera_factory().id
+    user.debe_cambiar_pw = False
+    db_session.commit()
+    client.post("/login", data={"email": user.email, "password": "habitar123"})
+
+    profile_response = client.get("/perfil")
+    assert profile_response.status_code == 200
+    assert "Notificaciones y emails" in profile_response.text
+    assert 'name="recibir_notificaciones_recordatorio_actividad"' in profile_response.text
+    assert 'name="recibir_emails_recordatorio_actividad"' in profile_response.text
+    assert 'name="recibir_notificaciones_confirmacion_inscripcion"' in profile_response.text
+    assert 'name="recibir_emails_confirmacion_inscripcion"' in profile_response.text
+
+    update_response = client.post(
+        "/perfil",
+        data={"nombre": "Nombre actualizado", "apellido": "Apellido actualizado"},
+    )
+    assert update_response.status_code == 303
+    db_session.refresh(user)
+    assert user.nombre == "Nombre actualizado"
+    assert user.apellido == "Apellido actualizado"
+
+    response = client.post(
+        "/perfil/notificaciones",
+        data={
+            "recibir_notificaciones_recordatorio_actividad": "true",
+            "recibir_emails_confirmacion_inscripcion": "true",
+        },
+    )
+
+    assert response.status_code == 303
+    db_session.refresh(user)
+    assert user.recibir_notificaciones_recordatorio_actividad is True
+    assert user.recibir_emails_recordatorio_actividad is False
+    assert user.recibir_notificaciones_confirmacion_inscripcion is False
+    assert user.recibir_emails_confirmacion_inscripcion is True
+
+
+def test_non_student_cannot_update_notification_preferences(
+    auth_client, db_session
+):
+    client, user = auth_client
+    user.rol = "coordinacion"
+    db_session.commit()
+    client.post("/login", data={"email": user.email, "password": "habitar123"})
+
+    response = client.post("/perfil/notificaciones", data={})
+
+    assert response.status_code == 403
+
+
 def test_login_with_invalid_password_renders_error(auth_client):
     client, user = auth_client
 

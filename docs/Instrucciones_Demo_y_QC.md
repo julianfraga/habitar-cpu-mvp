@@ -157,7 +157,7 @@ proceso en segundo plano, el recordatorio no es una acción inmediata de la insc
 | Caso | Cómo reproducirlo | Resultado esperado |
 |---|---|---|
 | Próximas actividades | Abrir el inicio del estudiante | La sección *Mis próximas actividades* lista las inscripciones vigentes |
-| Recordatorio | Un proceso en segundo plano revisa de forma periódica las actividades por comenzar | Cuando una actividad comienza dentro de las próximas 24 horas y el inscripto todavía no fue avisado, se genera el recordatorio por correo; si no hay un servidor de correo configurado, queda registrado en el log del servidor |
+| Recordatorio | Un proceso en segundo plano revisa periódicamente actividades por comenzar | Dentro de `RECORDATORIO_ACTIVIDAD_HORAS` (48 horas por defecto), cada inscripto activo recibe notificación y correo indicando cuánto resta para darse de baja sin penalización; sin servidor de correo, el mensaje queda registrado en el log |
 | Preguntas frecuentes | Abrir la sección Ayuda | Se muestran las preguntas frecuentes administradas por la coordinación |
 
 **Épica 5, registro de asistencia.** Se prueba la acreditación presencial mediante el código

@@ -46,6 +46,37 @@ def test_notify_sends_email_only_when_subject_is_provided(
     ]
 
 
+def test_notify_respects_confirmation_notification_and_email_preferences(
+    db_session, user_factory, monkeypatch
+):
+    email_only = user_factory(email="solo-email@example.com")
+    email_only.recibir_notificaciones_confirmacion_inscripcion = False
+    app_only = user_factory(email="solo-app@example.com")
+    app_only.recibir_emails_confirmacion_inscripcion = False
+    sent = []
+    monkeypatch.setattr(
+        notifications,
+        "send_email",
+        lambda to, subject, body, *, motivo: sent.append((to, subject, body, motivo)),
+    )
+
+    for user in (email_only, app_only):
+        notifications.notify(
+            db_session,
+            user,
+            "Inscripción confirmada",
+            email_subject="Confirmación de inscripción",
+            motivo_correo=MotivoEmail.CONFIRMACION_INSCRIPCION,
+        )
+    db_session.commit()
+
+    assert [
+        notification.user_id
+        for notification in db_session.query(Notification).all()
+    ] == [app_only.id]
+    assert [correo[0] for correo in sent] == ["solo-email@example.com"]
+
+
 def test_unread_count_excludes_read_notifications(db_session, user_factory):
     user = user_factory()
     db_session.add_all(

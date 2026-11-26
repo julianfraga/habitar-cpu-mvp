@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
+from typing import Callable
 
+from pytest import MonkeyPatch
 from sqlalchemy.orm import Session
 
 from app import scheduler
@@ -13,11 +15,12 @@ from app.models import (
     ROL_COORDINACION,
 )
 from app.services.parsing import ARGENTINA_TIMEZONE
+from tests.conftest import create_actividad, create_user
 
 
 def test_notification_is_sent_at_baja_margin_with_preview_link(
-    db_session, user_factory, actividad_factory, monkeypatch
-):
+    db_session: Session, user_factory: Callable[..., User], actividad_factory: Callable[..., Actividad], monkeypatch: MonkeyPatch
+) -> None:
     coordinador = user_factory(rol=ROL_COORDINACION)
     estudiantes = [user_factory(), user_factory()]
     ahora = datetime(2026, 11, 26, 9, tzinfo=timezone.utc)
@@ -49,6 +52,111 @@ def test_notification_is_sent_at_baja_margin_with_preview_link(
     assert notificacion.enlace == f"/admin/actividades/{actividad.id}/preview"
     assert notificacion.texto_enlace == "ver detalles de la actividad"
     assert actividad_actualizada.aviso_margen_baja_enviado is True
+
+
+def test_reminder_sends_notification_and_email_at_configured_horizon(
+    db_session, user_factory, actividad_factory, monkeypatch
+):
+    estudiantes = [user_factory(), user_factory()]
+    ahora = datetime(2026, 11, 26, 9, tzinfo=timezone.utc)
+    actividad = actividad_factory(
+        titulo="Encuentro de prueba",
+        fecha_inicio=ahora + timedelta(hours=49),
+        estado=ESTADO_PUBLICADA,
+    )
+    db_session.add_all(
+        Inscripcion(actividad_id=actividad.id, user_id=estudiante.id)
+        for estudiante in estudiantes
+    )
+    db_session.commit()
+    monkeypatch.setattr(scheduler.settings, "RECORDATORIO_ACTIVIDAD_HORAS", 48)
+    monkeypatch.setattr(scheduler.settings, "MARGEN_BAJA_HORAS", 24)
+    monkeypatch.setattr(
+        scheduler,
+        "SessionLocal",
+        lambda: Session(bind=db_session.get_bind(), expire_on_commit=False),
+    )
+    correos = []
+    monkeypatch.setattr(
+        scheduler,
+        "send_email",
+        lambda destinatario, asunto, cuerpo, *, motivo: correos.append(
+            (destinatario, asunto, cuerpo, motivo)
+        )
+        or True,
+    )
+
+    scheduler.send_reminders(ahora)
+    assert correos == []
+
+    scheduler.send_reminders(ahora + timedelta(hours=1))
+    scheduler.send_reminders(ahora + timedelta(hours=2))
+
+    db_session.expire_all()
+    notificaciones = db_session.query(Notification).all()
+    assert len(notificaciones) == 2
+    assert len(correos) == 2
+    assert {correo[0] for correo in correos} == {
+        estudiante.email for estudiante in estudiantes
+    }
+    assert all(
+        "Te quedan aproximadamente 24 horas para darte de baja sin penalización."
+        in notificacion.mensaje
+        for notificacion in notificaciones
+    )
+    assert all(
+        correo[1] == "Recordatorio de actividad"
+        and "Te quedan aproximadamente 24 horas para darte de baja sin penalización."
+        in correo[2]
+        and correo[3] == MotivoEmail.RECORDATORIO_ACTIVIDAD
+        for correo in correos
+    )
+    assert all(
+        db_session.get(Inscripcion, inscripcion.id).reminded
+        for inscripcion in db_session.query(Inscripcion).all()
+    )
+
+
+def test_reminder_respects_individual_notification_channel_preferences(
+    db_session, user_factory, actividad_factory, monkeypatch
+):
+    solo_email = user_factory(email="solo-email@example.com")
+    solo_email.recibir_notificaciones_recordatorio_actividad = False
+    solo_app = user_factory(email="solo-app@example.com")
+    solo_app.recibir_emails_recordatorio_actividad = False
+    ahora = datetime(2026, 11, 26, 9, tzinfo=timezone.utc)
+    actividad = actividad_factory(
+        fecha_inicio=ahora + timedelta(hours=48),
+        estado=ESTADO_PUBLICADA,
+    )
+    db_session.add_all(
+        [
+            Inscripcion(actividad_id=actividad.id, user_id=solo_email.id),
+            Inscripcion(actividad_id=actividad.id, user_id=solo_app.id),
+        ]
+    )
+    db_session.commit()
+    monkeypatch.setattr(scheduler.settings, "RECORDATORIO_ACTIVIDAD_HORAS", 48)
+    monkeypatch.setattr(scheduler.settings, "MARGEN_BAJA_HORAS", 24)
+    monkeypatch.setattr(
+        scheduler,
+        "SessionLocal",
+        lambda: Session(bind=db_session.get_bind(), expire_on_commit=False),
+    )
+    correos = []
+    monkeypatch.setattr(
+        scheduler,
+        "send_email",
+        lambda destinatario, asunto, cuerpo, *, motivo: correos.append(destinatario)
+        or True,
+    )
+
+    scheduler.send_reminders(ahora)
+
+    db_session.expire_all()
+    notificacion = db_session.query(Notification).one()
+    assert notificacion.user_id == solo_app.id
+    assert correos == ["solo-email@example.com"]
 
 
 def test_next_summary_close_uses_configured_hour_and_interval(monkeypatch):

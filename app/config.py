@@ -113,6 +113,9 @@ class Settings:
     SMTP_MAX_POR_HORA:int = _integer_setting("SMTP_MAX_POR_HORA", 450)
     SMTP_MAX_DIARIO:int = _integer_setting("SMTP_MAX_DIARIO", 1800)
     MARGEN_BAJA_HORAS: int = _integer_setting("MARGEN_BAJA_HORAS", 24)
+    RECORDATORIO_ACTIVIDAD_HORAS: int = _positive_integer_setting(
+        "RECORDATORIO_ACTIVIDAD_HORAS", 48
+    )
     CIERRE_INSCRIPCIONES_HORAS: int = _integer_setting(
         "CIERRE_INSCRIPCIONES_HORAS", 1
     )

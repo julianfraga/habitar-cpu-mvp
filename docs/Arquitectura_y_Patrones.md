@@ -112,15 +112,15 @@ el lugar del código que lo resuelve.
 | 7. Actualización del inicio del alumno | `home` en `app/routers/enrollment.py` consulta las inscripciones vigentes en vivo |
 | 8. Mail de confirmación | `notify(..., email_subject=...)` en `app/notifications.py`, que usa `send_email` |
 | 9. Recordatorio agendado | La fila `Inscripcion` nace con `reminded = False` (`app/models.py`); el job lo toma luego |
-| 10. Mail de recordatorio 24 horas antes | `send_reminders` en `app/scheduler.py`, ejecutado periódicamente por APScheduler |
+| 10. Recordatorio y mail antes de la actividad | `send_reminders` en `app/scheduler.py`, ejecutado periódicamente por APScheduler; anticipación configurable con `RECORDATORIO_ACTIVIDAD_HORAS` (48 h por defecto) |
 | 11. Actualización del panel de la coordinación | `panel` en `app/routers/admin_actividades.py` lee el resumen en vivo |
 
 Cada paso es discreto y se procesa de forma aislada, sin un flujo continuo de eventos ni
 correlación entre varios eventos, que es lo que distingue a Single Event Processing de los
 patrones de stream o de eventos complejos. La diferencia con el diseño declarado está en el
 paso 9: el recordatorio no se agenda de forma individual al inscribirse, sino que un proceso
-horario detecta las inscripciones cuyas actividades comienzan en las próximas veinticuatro
-horas y todavía no fueron avisadas.
+horario detecta las inscripciones cuyas actividades comienzan dentro del período configurado
+por `RECORDATORIO_ACTIVIDAD_HORAS` y todavía no fueron avisadas.
 
 ---
 

@@ -13,6 +13,22 @@ from app.services.mensajes import unread_count as unread_messages_count
 logger = logging.getLogger("habitar.notifications")
 
 
+def canales_habilitados(
+    user: User, motivo_correo: MotivoEmail | None
+) -> tuple[bool, bool]:
+    if motivo_correo == MotivoEmail.RECORDATORIO_ACTIVIDAD:
+        return (
+            user.recibir_notificaciones_recordatorio_actividad,
+            user.recibir_emails_recordatorio_actividad,
+        )
+    if motivo_correo == MotivoEmail.CONFIRMACION_INSCRIPCION:
+        return (
+            user.recibir_notificaciones_confirmacion_inscripcion,
+            user.recibir_emails_confirmacion_inscripcion,
+        )
+    return True, True
+
+
 def notify(
     db: Session,
     user: User,
@@ -24,15 +40,19 @@ def notify(
     motivo_correo: MotivoEmail | None = None,
 ) -> None:
     """Create an in-app notification and optionally email the user."""
-    db.add(
-        Notification(
-            user_id=user.id,
-            mensaje=mensaje,
-            enlace=enlace,
-            texto_enlace=texto_enlace,
-        )
+    recibir_notificacion, enviar_correo = canales_habilitados(
+        user, motivo_correo
     )
-    if email_subject and user.email:
+    if recibir_notificacion:
+        db.add(
+            Notification(
+                user_id=user.id,
+                mensaje=mensaje,
+                enlace=enlace,
+                texto_enlace=texto_enlace,
+            )
+        )
+    if email_subject and enviar_correo and user.email:
         if motivo_correo is None:
             raise ValueError("motivo_correo es obligatorio al enviar un email.")
         send_email(user.email, email_subject, mensaje, motivo=motivo_correo)

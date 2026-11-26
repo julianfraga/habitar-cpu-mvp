@@ -1,7 +1,8 @@
-"""APScheduler job: email a reminder 24h before each actividad (E-04, US-14)."""
+"""APScheduler jobs for activity reminders and coordination summaries."""
 from __future__ import annotations
 
 import logging
+import math
 from datetime import date, datetime, time, timedelta, timezone
 from html import escape
 
@@ -27,28 +28,36 @@ from app.models import (
 )
 from app.services.asistencia import procesar_mails_actividades_cerradas
 from app.services.actividades import cupo_info, inscriptos_count
+from app.services import notifications
 from app.services.notifications import notify
-from app.services.parsing import ARGENTINA_TIMEZONE, to_local_datetime
+from app.services.parsing import (
+    ARGENTINA_TIMEZONE,
+    to_local_datetime,
+    to_utc_datetime,
+)
 
 logger = logging.getLogger("habitar.scheduler")
 scheduler = BackgroundScheduler(timezone="UTC")
 
 
-def send_reminders() -> None:
+def send_reminders(ahora: datetime | None = None) -> None:
     db = SessionLocal()
     try:
-        now = datetime.now(timezone.utc)
-        # Remind for any upcoming actividad within the next ~24h that has not been
-        # reminded yet. Using `now` as the lower bound (instead of now+23h) makes the
-        # job self-healing: if the free-tier instance hibernated through the exact 24h
-        # mark, the reminder is still sent on the next run instead of being lost.
-        window_end = now + timedelta(hours=24)
+        ahora = ahora or datetime.now(timezone.utc)
+        if ahora.tzinfo is None:
+            ahora = ahora.replace(tzinfo=timezone.utc)
+        else:
+            ahora = ahora.astimezone(timezone.utc)
+        # Include already-nearby activities so delayed jobs still catch up.
+        fin_ventana = ahora + timedelta(
+            hours=settings.RECORDATORIO_ACTIVIDAD_HORAS
+        )
         actividades = (
             db.query(Actividad)
             .filter(
                 Actividad.estado == ESTADO_PUBLICADA,
-                Actividad.fecha_inicio >= now,
-                Actividad.fecha_inicio <= window_end,
+                Actividad.fecha_inicio >= ahora,
+                Actividad.fecha_inicio <= fin_ventana,
             )
             .all()
         )
@@ -64,17 +73,48 @@ def send_reminders() -> None:
                 .all()
             )
             for enr in inscripciones:
+                recibir_notificacion, enviar_correo = (
+                    notifications.canales_habilitados(
+                        enr.user, MotivoEmail.RECORDATORIO_ACTIVIDAD
+                    )
+                )
+                fecha_inicio = to_utc_datetime(actividad.fecha_inicio)
+                horas_para_baja_sin_penalizacion = (
+                    fecha_inicio
+                    - ahora
+                    - timedelta(hours=settings.MARGEN_BAJA_HORAS)
+                )
+                segundos_para_baja = (
+                    horas_para_baja_sin_penalizacion.total_seconds()
+                )
+                if segundos_para_baja > 0:
+                    horas_restantes = math.ceil(segundos_para_baja / 3600)
+                    unidad_hora = "hora" if horas_restantes == 1 else "horas"
+                    aviso_baja = (
+                        f"Te quedan aproximadamente {horas_restantes} "
+                        f"{unidad_hora} para darte de baja sin penalización."
+                    )
+                elif segundos_para_baja == 0:
+                    aviso_baja = (
+                        "El plazo para darte de baja sin penalización vence ahora."
+                    )
+                else:
+                    aviso_baja = (
+                        "El plazo para darte de baja sin penalización ya finalizó."
+                    )
                 msg = (
                     f"Recordatorio: '{actividad.titulo}' comienza el "
-                    f"{actividad.fecha_inicio.strftime('%d/%m/%Y %H:%M')} en {actividad.lugar or 'el campus'}."
+                    f"{to_local_datetime(fecha_inicio):%d/%m/%Y %H:%M} en "
+                    f"{actividad.lugar or 'el campus'}. {aviso_baja}"
                 )
                 # Persist the reminded flag + notification BEFORE the email side
                 # effect, and commit per-enrollment, so a later DB failure can never
                 # un-send an already-delivered reminder (no double-send).
                 enr.reminded = True
-                db.add(Notification(user_id=enr.user_id, mensaje=msg))
+                if recibir_notificacion:
+                    db.add(Notification(user_id=enr.user_id, mensaje=msg))
                 db.commit()
-                if enr.user and enr.user.email:
+                if enviar_correo and enr.user and enr.user.email:
                     send_email(
                         enr.user.email,
                         "Recordatorio de actividad",

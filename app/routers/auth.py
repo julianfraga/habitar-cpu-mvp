@@ -8,11 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.models import User
 from app.models.carrera import Carrera
 from app.models.enums import ROL_ESTUDIANTE
 from app.security import (
-    current_user_required,
     current_user_required_base,
     hash_password,
     login_user,
@@ -158,28 +156,6 @@ def logout(request: Request):
     logout_user(request)
     return redirect_to(request, "login_form")
 
-
-@router.get("/perfil")
-def perfil(request: Request, user: User = Depends(current_user_required), db: Session = Depends(get_db)):
-    return render(request, "auth/perfil.html", user=user, db=db)
-
-
-@router.post("/perfil")
-def perfil_update(
-    request: Request,
-    nombre: str = Form(...),
-    apellido: str = Form(...),
-    user: User = Depends(current_user_required),
-    db: Session = Depends(get_db),
-):
-
-    user.nombre = nombre.strip()
-    user.apellido = apellido.strip()
-    db.commit()
-    return redirect_to(
-        request, "perfil",
-        query_params={"msg": "Perfil actualizado."},
-    )
 
 @router.get("/seleccionar-carrera", name="seleccionar_carrera_form")
 def seleccionar_carrera_form(

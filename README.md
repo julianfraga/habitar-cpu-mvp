@@ -21,7 +21,7 @@ Alta de estudiante nuevo: usar un legajo del padrón demo (`1003`-`1008`, `2001`
 - **Backend:** FastAPI + SQLAlchemy 2 + Jinja2 (Python 3.13)
 - **DB:** PostgreSQL (Neon)
 - **Frontend:** Jinja2 + Tailwind (CDN) + Chart.js + html5-qrcode
-- **Jobs:** APScheduler (recordatorios 24 h, avisos de cierre de inscripción)
+- **Jobs:** APScheduler (recordatorios configurables, 48 h por defecto, avisos de cierre de inscripción)
 - **Deploy:** Docker + Render (blueprint en `render.yaml`)
 
 ## Funcionalidad (10 épicas, profundidad MVP)
@@ -30,7 +30,7 @@ Alta de estudiante nuevo: usar un legajo del padrón demo (`1003`-`1008`, `2001`
 | E-01 Autenticación y perfil | Signup con verificación de legajo (SIU mock), login, onboarding inicial (contraseña y carrera), roles, perfil |
 | E-02 Descubrimiento | Listado + filtros (fecha/tipo/créditos/cupo), detalle |
 | E-03 Inscripción | Inscripción 1-click, **control de cupo transaccional**, baja, confirmación mail+in-app |
-| E-04 Recordatorios | "Mis próximas actividades", recordatorio 24 h por mail, FAQ editable |
+| E-04 Recordatorios | "Mis próximas actividades", recordatorio y mail 48 h antes (configurable), con margen de baja sin penalización, FAQ editable |
 | E-05 Asistencia QR | QR estable por actividad tras el cierre de inscripción; check-in entre 30 min antes y 6 h después del inicio |
 | E-06 Encuesta | Encuesta de satisfacción post-asistencia |
 | E-07 Progreso | Créditos acumulados, barra de progreso, historial |

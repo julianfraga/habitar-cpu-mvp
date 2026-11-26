@@ -32,6 +32,18 @@ class User(Base):
     debe_cambiar_pw: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False, server_default=text("true")
     )
+    recibir_notificaciones_recordatorio_actividad: Mapped[bool] = mapped_column(
+        Boolean, default=True, nullable=False, server_default=text("true")
+    )
+    recibir_emails_recordatorio_actividad: Mapped[bool] = mapped_column(
+        Boolean, default=True, nullable=False, server_default=text("true")
+    )
+    recibir_notificaciones_confirmacion_inscripcion: Mapped[bool] = mapped_column(
+        Boolean, default=True, nullable=False, server_default=text("true")
+    )
+    recibir_emails_confirmacion_inscripcion: Mapped[bool] = mapped_column(
+        Boolean, default=True, nullable=False, server_default=text("true")
+    )
 
     persona: Mapped["Persona"] = relationship(back_populates="usuario", uselist=False)
     estudiante: Mapped["Estudiante | None"] = relationship(
