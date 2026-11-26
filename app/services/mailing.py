@@ -34,6 +34,7 @@ def send_email(
     *,
     motivo: MotivoEmail,
     attachments: list[tuple[str, bytes, str]] | None = None,
+    html_body: str | None = None,
 ) -> bool:
     es_consola = settings.ENVIRONMENT == "development"
     if not es_consola and not settings.SMTP_HOST:
@@ -129,6 +130,8 @@ def send_email(
             msg["To"] = to
             msg["Subject"] = subject
             msg.set_content(body)
+            if html_body:
+                msg.add_alternative(html_body, subtype="html")
             for filename, content, content_type in attachments or []:
                 maintype, subtype = content_type.split("/", 1)
                 msg.add_attachment(

@@ -74,6 +74,9 @@ class Actividad(Base):
     reprogramada_corto_plazo: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
+    aviso_margen_baja_enviado: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     preguntas: Mapped[dict[str, str]] = mapped_column(
         JSON, nullable=False, default=dict, server_default=text("'{}'")
     )

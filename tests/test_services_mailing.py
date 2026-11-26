@@ -103,6 +103,32 @@ def test_send_email_sends_message_over_tls(smtp_user, monkeypatch):
     assert parts[0].get_content_type() == "image/png"
 
 
+def test_send_email_includes_html_alternative(monkeypatch):
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.com")
+    smtp_server = MagicMock()
+    smtp_server.__enter__.return_value = smtp_server
+
+    with patch.object(mailing.smtplib, "SMTP", return_value=smtp_server):
+        sent = mailing.send_email(
+            "coordinacion@example.com",
+            "Resumen",
+            "Ver detalles: https://example.com/actividad",
+            motivo=MotivoEmail.RESUMEN_CONSULTAS,
+            html_body=(
+                '<a href="https://example.com/actividad">'
+                "ver detalles de la actividad</a>"
+            ),
+        )
+
+    assert sent is True
+    mensaje = smtp_server.send_message.call_args.args[0]
+    assert (
+        mensaje.get_body(preferencelist=("html",)).get_content().strip()
+        == '<a href="https://example.com/actividad">ver detalles de la actividad</a>'
+    )
+
+
 def test_send_email_logs_smtp_failure_without_raising(caplog, monkeypatch):
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
     monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.com")

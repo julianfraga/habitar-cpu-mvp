@@ -30,6 +30,8 @@ abre la pestaña Consultas de Notificaciones y usa `PUBLIC_BASE_URL`.
 Las consultas quedan pendientes hasta que el correo se acepta; si falla el envío,
 se reintentan en el siguiente cierre. Las consultas existentes al aplicar la
 migración no se incluyen en el primer resumen.
+El resumen agrega las actividades publicadas que comienzan ese día, con cierre
+de inscripción, horarios, docentes, inscriptos/cupo y enlace a su vista previa.
 
 ## Clasificación al editar
 
@@ -89,6 +91,10 @@ renuevan los accesos para la actividad nueva y se envía su roster vigente
   otras actividades. La reprogramación revoca las penalizaciones trazables de
   esa actividad y permite reinscribirse; las bajas posteriores a esa
   reprogramación no penalizan.
+- Al alcanzar `MARGEN_BAJA_HORAS` antes del inicio, coordinación recibe una
+  notificación en la aplicación con el número de inscriptos activos y un enlace
+  a la vista previa. El aviso se genera una sola vez por fecha de inicio; si se
+  reprograma la actividad, se vuelve a habilitar.
 - La baja no está disponible si ya finalizó la actividad o si el alumno tiene
   asistencia validada.
 - La republicación crea otro ID: los registros históricos de la actividad

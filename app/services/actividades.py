@@ -517,6 +517,10 @@ def update(
         raise ValueError(
             "No se pueden modificar las preguntas después de recibir respuestas."
         )
+    if to_utc_datetime(actividad.fecha_inicio) != to_utc_datetime(
+        contexto.fecha_inicio
+    ):
+        actividad.aviso_margen_baja_enviado = False
     actividad.titulo = contexto.titulo
     actividad.descripcion = contexto.descripcion
     actividad.tipo = contexto.tipo

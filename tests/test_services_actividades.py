@@ -347,6 +347,38 @@ def test_create_y_update_persisten_actividad(db_session):
     assert get(db_session, actividad.id).estado == ESTADO_BORRADOR
 
 
+def test_update_rearms_margin_notification_when_start_changes(db_session):
+    contexto = ActividadContext(
+        titulo="Nueva actividad",
+        descripcion="",
+        tipo="presencial",
+        fecha_inicio=datetime(2026, 10, 1),
+        fecha_fin=datetime(2026, 10, 1, 2),
+        lugar="Campus",
+        docentes=[],
+        creditos=Decimal("1"),
+        cupo_max=30,
+        encuesta_obligatoria=True,
+        preguntas={"q1": "¿Qué te pareció la actividad?"},
+        carreras_asociadas=[],
+    )
+    actividad = create(db_session, contexto)
+    actividad.aviso_margen_baja_enviado = True
+    fecha_inicio_nueva = contexto.fecha_inicio + timedelta(days=1)
+
+    update(
+        db_session,
+        actividad,
+        replace(
+            contexto,
+            fecha_inicio=fecha_inicio_nueva,
+            fecha_fin=contexto.fecha_fin + timedelta(days=1),
+        ),
+    )
+
+    assert get(db_session, actividad.id).aviso_margen_baja_enviado is False
+
+
 def test_update_rejects_changing_survey_questions_after_response(
     db_session, actividad_factory, user_factory
 ):

@@ -2,16 +2,18 @@
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from html import escape
 
 from apscheduler.schedulers.background import BackgroundScheduler
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.config import settings
 from app.database import SessionLocal
 from app.services.mailing import send_email
 from app.models import (
     Actividad,
+    Docente,
     ESTADO_PUBLICADA,
     Inscripcion,
     INSCRIPCION_ALTA,
@@ -24,6 +26,8 @@ from app.models import (
     User,
 )
 from app.services.asistencia import procesar_mails_actividades_cerradas
+from app.services.actividades import cupo_info, inscriptos_count
+from app.services.notifications import notify
 from app.services.parsing import ARGENTINA_TIMEZONE, to_local_datetime
 
 logger = logging.getLogger("habitar.scheduler")
@@ -100,6 +104,54 @@ def send_attendance_window_details() -> None:
         db.close()
 
 
+def notificar_actividades_cerca_de_inicio(ahora: datetime | None = None) -> None:
+    db = SessionLocal()
+    try:
+        ahora = ahora or datetime.now(timezone.utc)
+        if ahora.tzinfo is None:
+            ahora = ahora.replace(tzinfo=timezone.utc)
+        else:
+            ahora = ahora.astimezone(timezone.utc)
+        coordinadores = db.query(User).filter(User.rol == ROL_COORDINACION).all()
+        if not coordinadores:
+            return
+
+        margen = timedelta(hours=settings.MARGEN_BAJA_HORAS)
+        actividades = (
+            db.query(Actividad)
+            .filter(
+                Actividad.estado == ESTADO_PUBLICADA,
+                Actividad.fecha_inicio > ahora - timedelta(minutes=5),
+                Actividad.fecha_inicio <= ahora + margen,
+                Actividad.aviso_margen_baja_enviado.is_(False),
+            )
+            .with_for_update(skip_locked=True)
+            .all()
+        )
+        for actividad in actividades:
+            cantidad_inscriptos = inscriptos_count(db, actividad.id)
+            mensaje = (
+                f"La actividad «{actividad.titulo}» alcanzó el margen de "
+                f"{settings.MARGEN_BAJA_HORAS} horas antes del inicio. "
+                f"Asistirán {cantidad_inscriptos} de {actividad.cupo_max} alumnos."
+            )
+            for coordinador in coordinadores:
+                notify(
+                    db,
+                    coordinador,
+                    mensaje,
+                    enlace=f"/admin/actividades/{actividad.id}/preview",
+                    texto_enlace="ver detalles de la actividad",
+                )
+            actividad.aviso_margen_baja_enviado = True
+            db.commit()
+    except Exception:  # noqa: BLE001
+        logger.exception("Falló la notificación de actividades próximas.")
+        db.rollback()
+    finally:
+        db.close()
+
+
 def enviar_resumen_consultas(fin_periodo: datetime | None = None) -> None:
     db = SessionLocal()
     try:
@@ -131,6 +183,28 @@ def enviar_resumen_consultas(fin_periodo: datetime | None = None) -> None:
             if settings.PUBLIC_BASE_URL
             else "/notificaciones?tab=mensajes"
         )
+        fecha_dia = to_local_datetime(fin_periodo).date()
+        inicio_dia = datetime.combine(
+            fecha_dia, time.min, tzinfo=ARGENTINA_TIMEZONE
+        ).astimezone(timezone.utc)
+        fin_dia = datetime.combine(
+            fecha_dia + timedelta(days=1),
+            time.min,
+            tzinfo=ARGENTINA_TIMEZONE,
+        ).astimezone(timezone.utc)
+        actividades_del_dia = (
+            db.query(Actividad)
+            .options(
+                selectinload(Actividad.docentes).joinedload(Docente.persona)
+            )
+            .filter(
+                Actividad.estado == ESTADO_PUBLICADA,
+                Actividad.fecha_inicio >= inicio_dia,
+                Actividad.fecha_inicio < fin_dia,
+            )
+            .order_by(Actividad.fecha_inicio, Actividad.id)
+            .all()
+        )
         enviados = 0
         for coordinador in coordinadores:
             correo_coordinacion = coordinador.email
@@ -161,6 +235,15 @@ def enviar_resumen_consultas(fin_periodo: datetime | None = None) -> None:
                 f"Ver pestaña Consultas: {link_consultas}\n\n"
                 "---- Consultas recibidas ----\n"
             )
+            cuerpo_html = (
+                "<!doctype html><html><body>"
+                "<p>Consultas recibidas desde "
+                f"{escape(to_local_datetime(consultas[0].created_at).strftime('%d/%m/%Y %H:%M'))} "
+                "hasta el cierre de "
+                f"{escape(to_local_datetime(fin_periodo).strftime('%d/%m/%Y %H:%M'))}.</p>"
+                f'<p><a href="{escape(link_consultas, quote=True)}">Ver pestaña Consultas</a></p>'
+                "<h2>Consultas recibidas</h2>"
+            )
             for consulta in consultas:
                 remitente = consulta.remitente
                 cuerpo += (
@@ -171,12 +254,72 @@ def enviar_resumen_consultas(fin_periodo: datetime | None = None) -> None:
                     f"Consulta:\n{consulta.cuerpo}\n"
                     "------\n"
                 )
+                cuerpo_html += (
+                    "<section>"
+                    f"<p><strong>Nombre:</strong> {escape(remitente.nombre)}</p>"
+                    f"<p><strong>Apellido:</strong> {escape(remitente.apellido)}</p>"
+                    f"<p><strong>Mail:</strong> {escape(remitente.email or 'Sin email')}</p>"
+                    f"<p><strong>Asunto:</strong> {escape(consulta.asunto)}</p>"
+                    f"<p><strong>Consulta:</strong><br>{escape(consulta.cuerpo).replace(chr(10), '<br>')}</p>"
+                    "</section><hr>"
+                )
+
+            cuerpo += "\n---- Actividades del día ----\n"
+            cuerpo_html += "<h2>Actividades del día</h2>"
+            for actividad in actividades_del_dia:
+                fecha_inicio = to_local_datetime(actividad.fecha_inicio)
+                fecha_fin = to_local_datetime(actividad.fecha_fin)
+                fecha_cierre = (
+                    actividad.fecha_inicio
+                    if actividad.reprogramada_corto_plazo
+                    else actividad.fecha_inicio
+                    - timedelta(hours=settings.CIERRE_INSCRIPCIONES_HORAS)
+                )
+                fecha_cierre_local = to_local_datetime(fecha_cierre)
+                docentes = ", ".join(
+                    docente.nombre_completo for docente in actividad.docentes
+                ) or "Sin docentes asignados"
+                cantidad_inscriptos = cupo_info(db, actividad)["taken"]
+                enlace_detalle = (
+                    f"{settings.PUBLIC_BASE_URL}/admin/actividades/"
+                    f"{actividad.id}/preview"
+                    if settings.PUBLIC_BASE_URL
+                    else f"/admin/actividades/{actividad.id}/preview"
+                )
+                docentes_html = escape(docentes)
+                cuerpo += (
+                    f"Título: {actividad.titulo}\n"
+                    f"Lugar: {actividad.lugar or 'Sin lugar informado'}\n"
+                    f"Cierre de inscripción: {fecha_cierre_local:%H:%M}\n"
+                    f"Inicio: {fecha_inicio:%H:%M}\n"
+                    f"Fin: {fecha_fin:%H:%M}\n"
+                    f"Docentes a cargo: {docentes}\n"
+                    f"Inscriptos: {cantidad_inscriptos}/{actividad.cupo_max}\n"
+                    f"ver detalles de la actividad: {enlace_detalle}\n"
+                    "------\n"
+                )
+                cuerpo_html += (
+                    "<section>"
+                    f"<h3>{escape(actividad.titulo)}</h3>"
+                    "<ul>"
+                    f"<li><strong>Lugar:</strong> {escape(actividad.lugar or 'Sin lugar informado')}</li>"
+                    f"<li><strong>Cierre de inscripción:</strong> {escape(fecha_cierre_local.strftime('%H:%M'))}</li>"
+                    f"<li><strong>Inicio:</strong> {escape(fecha_inicio.strftime('%H:%M'))}</li>"
+                    f"<li><strong>Fin:</strong> {escape(fecha_fin.strftime('%H:%M'))}</li>"
+                    f"<li><strong>Docentes a cargo:</strong> {docentes_html}</li>"
+                    f"<li><strong>Inscriptos:</strong> {cantidad_inscriptos}/{actividad.cupo_max}</li>"
+                    "</ul>"
+                    f'<a href="{escape(enlace_detalle, quote=True)}">ver detalles de la actividad</a>'
+                    "</section><hr>"
+                )
+            cuerpo_html += "</body></html>"
 
             if send_email(
                 correo_coordinacion,
                 "Resumen de consultas recibidas",
                 cuerpo,
                 motivo=MotivoEmail.RESUMEN_CONSULTAS,
+                html_body=cuerpo_html,
             ):
                 for consulta in consultas:
                     consulta.resumen_enviado = True
@@ -243,6 +386,15 @@ def start_scheduler() -> None:
         "interval",
         minutes=5,
         id="attendance-window-details",
+        replace_existing=True,
+        coalesce=True,
+        misfire_grace_time=3600,
+    )
+    scheduler.add_job(
+        notificar_actividades_cerca_de_inicio,
+        "interval",
+        minutes=1,
+        id="notificaciones-margen-baja",
         replace_existing=True,
         coalesce=True,
         misfire_grace_time=3600,

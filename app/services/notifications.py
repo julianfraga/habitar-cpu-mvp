@@ -18,11 +18,20 @@ def notify(
     user: User,
     mensaje: str,
     *,
+    enlace: str | None = None,
+    texto_enlace: str | None = None,
     email_subject: str | None = None,
     motivo_correo: MotivoEmail | None = None,
 ) -> None:
     """Create an in-app notification and optionally email the user."""
-    db.add(Notification(user_id=user.id, mensaje=mensaje))
+    db.add(
+        Notification(
+            user_id=user.id,
+            mensaje=mensaje,
+            enlace=enlace,
+            texto_enlace=texto_enlace,
+        )
+    )
     if email_subject and user.email:
         if motivo_correo is None:
             raise ValueError("motivo_correo es obligatorio al enviar un email.")

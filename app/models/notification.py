@@ -14,6 +14,8 @@ class Notification(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     mensaje: Mapped[str] = mapped_column(String(500))
+    enlace: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    texto_enlace: Mapped[str | None] = mapped_column(String(100), nullable=True)
     leido: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )

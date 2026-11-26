@@ -3,8 +3,52 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 
 from app import scheduler
-from app.models import Mensaje, MotivoEmail, ROL_COORDINACION
+from app.models import (
+    Actividad,
+    ESTADO_PUBLICADA,
+    Inscripcion,
+    Mensaje,
+    MotivoEmail,
+    Notification,
+    ROL_COORDINACION,
+)
 from app.services.parsing import ARGENTINA_TIMEZONE
+
+
+def test_notification_is_sent_at_baja_margin_with_preview_link(
+    db_session, user_factory, actividad_factory, monkeypatch
+):
+    coordinador = user_factory(rol=ROL_COORDINACION)
+    estudiantes = [user_factory(), user_factory()]
+    ahora = datetime(2026, 11, 26, 9, tzinfo=timezone.utc)
+    actividad = actividad_factory(
+        titulo="Encuentro de prueba",
+        fecha_inicio=ahora + timedelta(hours=24),
+        estado=ESTADO_PUBLICADA,
+        cupo_max=10,
+    )
+    db_session.add_all(
+        Inscripcion(actividad_id=actividad.id, user_id=estudiante.id)
+        for estudiante in estudiantes
+    )
+    db_session.commit()
+    monkeypatch.setattr(scheduler.settings, "MARGEN_BAJA_HORAS", 24)
+    monkeypatch.setattr(
+        scheduler,
+        "SessionLocal",
+        lambda: Session(bind=db_session.get_bind(), expire_on_commit=False),
+    )
+
+    scheduler.notificar_actividades_cerca_de_inicio(ahora)
+    scheduler.notificar_actividades_cerca_de_inicio(ahora + timedelta(minutes=5))
+
+    db_session.expire_all()
+    notificacion = db_session.query(Notification).one()
+    actividad_actualizada = db_session.get(Actividad, actividad.id)
+    assert "Asistirán 2 de 10 alumnos" in notificacion.mensaje
+    assert notificacion.enlace == f"/admin/actividades/{actividad.id}/preview"
+    assert notificacion.texto_enlace == "ver detalles de la actividad"
+    assert actividad_actualizada.aviso_margen_baja_enviado is True
 
 
 def test_next_summary_close_uses_configured_hour_and_interval(monkeypatch):
@@ -18,7 +62,7 @@ def test_next_summary_close_uses_configured_hour_and_interval(monkeypatch):
 
 
 def test_summary_emails_consultas_from_period_to_coordination(
-    db_session, user_factory, monkeypatch
+    db_session, user_factory, actividad_factory, monkeypatch
 ):
     coordinador = user_factory(
         rol=ROL_COORDINACION,
@@ -41,7 +85,26 @@ def test_summary_emails_consultas_from_period_to_coordination(
         created_at=fin_periodo - timedelta(days=2),
         resumen_enviado=True,
     )
-    db_session.add_all([consulta, consulta_anterior])
+    docente = user_factory(rol="docente", email="docente@example.com")
+    actividad = actividad_factory(
+        titulo="Taller diario",
+        fecha_inicio=fin_periodo + timedelta(hours=4),
+        estado=ESTADO_PUBLICADA,
+        cupo_max=20,
+    )
+    actividad.lugar = "Campus Miguelete"
+    actividad.docentes.append(docente.docente)
+    estudiantes = [user_factory(), user_factory()]
+    db_session.add_all(
+        [
+            consulta,
+            consulta_anterior,
+            *[
+                Inscripcion(actividad_id=actividad.id, user_id=alumno.id)
+                for alumno in estudiantes
+            ],
+        ]
+    )
     db_session.commit()
 
     monkeypatch.setattr(
@@ -52,8 +115,8 @@ def test_summary_emails_consultas_from_period_to_coordination(
     monkeypatch.setattr(scheduler.settings, "PUBLIC_BASE_URL", "https://habitar.example")
     correos = []
 
-    def capturar_correo(destinatario, asunto, cuerpo, *, motivo):
-        correos.append((destinatario, asunto, cuerpo, motivo))
+    def capturar_correo(destinatario, asunto, cuerpo, *, motivo, html_body=None):
+        correos.append((destinatario, asunto, cuerpo, motivo, html_body))
         return True
 
     monkeypatch.setattr(scheduler, "send_email", capturar_correo)
@@ -61,7 +124,7 @@ def test_summary_emails_consultas_from_period_to_coordination(
     scheduler.enviar_resumen_consultas(fin_periodo)
 
     assert len(correos) == 1
-    destinatario, asunto, cuerpo, motivo = correos[0]
+    destinatario, asunto, cuerpo, motivo, html_body = correos[0]
     assert destinatario == coordinador.email
     assert asunto == "Resumen de consultas recibidas"
     assert "https://habitar.example/notificaciones?tab=mensajes" in cuerpo
@@ -71,6 +134,18 @@ def test_summary_emails_consultas_from_period_to_coordination(
     assert "Asunto: Inscripción" in cuerpo
     assert "¿Cómo me inscribo?" in cuerpo
     assert "Consulta anterior" not in cuerpo
+    assert "---- Actividades del día ----" in cuerpo
+    assert "Taller diario" in cuerpo
+    assert "Cierre de inscripción: 09:00" in cuerpo
+    assert "Inicio: 10:00" in cuerpo
+    assert "Fin: 12:00" in cuerpo
+    assert "Docentes a cargo: Nombre 3 Prueba" in cuerpo
+    assert "Inscriptos: 2/20" in cuerpo
+    assert (
+        f"ver detalles de la actividad: https://habitar.example/admin/actividades/"
+        f"{actividad.id}/preview"
+    ) in cuerpo
+    assert f">ver detalles de la actividad</a>" in html_body
     assert motivo == MotivoEmail.RESUMEN_CONSULTAS
     db_session.expire_all()
     assert db_session.get(Mensaje, consulta.id).resumen_enviado is True

@@ -33,6 +33,11 @@
   {% for n in items %}
     <article class="p-4">
       <p class="type-body-small">{{ n.mensaje }}</p>
+      {% if n.enlace %}
+        <a href="{{ n.enlace }}" class="inline-block mt-2 type-body-small text-link hover-text-underline">
+          {{ n.texto_enlace or 'Ver detalles' }}
+        </a>
+      {% endif %}
       <p class="type-caption text-subtle mt-1">{{ n.created_at|fmt_dt }}</p>
     </article>
   {% endfor %}
