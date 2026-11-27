@@ -1,10 +1,13 @@
-import pytest
+import smtplib
 from datetime import datetime, timedelta, timezone
+
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base
+from app.services import mailing
 from app.models import (
     Actividad,
     Carrera,
@@ -17,6 +20,24 @@ from app.models import (
     TipoCarrera,
     User,
 )
+
+
+@pytest.fixture(autouse=True)
+def bloquear_smtp_real(monkeypatch):
+    def rechazar_conexion(*args, **kwargs):
+        pytest.fail(
+            "El test intentó abrir una conexión SMTP real; simulá el envío."
+        )
+
+    monkeypatch.setattr(smtplib, "SMTP", rechazar_conexion)
+    monkeypatch.setattr(smtplib, "SMTP_SSL", rechazar_conexion)
+    monkeypatch.setattr(
+        mailing,
+        "_get_gmail_service",
+        lambda: pytest.fail(
+            "El test intentó usar Gmail API real; simulá el envío."
+        ),
+    )
 
 
 @pytest.fixture

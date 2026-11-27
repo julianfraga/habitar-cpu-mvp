@@ -4,6 +4,7 @@ __pycache__/
 venv/
 .env
 .env_
+scripts/gmail_oauth_setup.py
 *.sqlite3
 .DS_Store
 *.egg-info/

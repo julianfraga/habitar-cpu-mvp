@@ -236,7 +236,7 @@ async def reenviar_credenciales(
     if estudiante is None:
         return redirect_to(
             request,
-            "buscar_usuarios",  # ajustá al nombre del endpoint de tu buscador
+            "crear_usuarios",
             query_params={"err": "No se encontró el usuario seleccionado."},
         )
 
@@ -247,7 +247,7 @@ async def reenviar_credenciales(
 
     return redirect_to(
         request,
-        "buscar_usuarios",
+        "crear_usuarios",
         query_params={
             "msg": f"Se regeneró y puso en cola el reenvío de credenciales para {estudiante.email}."
         },

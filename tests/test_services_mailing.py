@@ -1,6 +1,9 @@
-from email.message import EmailMessage
 import asyncio
+import base64
+import smtplib
 from datetime import datetime, timedelta, timezone
+from email import policy
+from email.parser import BytesParser
 from threading import get_ident
 from unittest.mock import MagicMock, call, patch
 
@@ -17,6 +20,23 @@ from app.models import (
 from app.services import mailing
 
 
+def test_global_fixture_blocks_unmocked_gmail_api_connection():
+    with pytest.raises(
+        pytest.fail.Exception,
+        match="El test intentó usar Gmail API real",
+    ):
+        mailing._get_gmail_service()
+
+
+@pytest.mark.parametrize("smtp_client", ["SMTP", "SMTP_SSL"])
+def test_global_fixture_blocks_unmocked_smtp_connection(smtp_client):
+    with pytest.raises(
+        pytest.fail.Exception,
+        match="El test intentó abrir una conexión SMTP real",
+    ):
+        getattr(smtplib, smtp_client)("smtp.example.com", 2525)
+
+
 @pytest.fixture(autouse=True)
 def usar_base_de_prueba(db_session, monkeypatch):
     enlace = db_session.get_bind()
@@ -25,11 +45,15 @@ def usar_base_de_prueba(db_session, monkeypatch):
         "SessionLocal",
         lambda: Session(enlace, expire_on_commit=False),
     )
-    monkeypatch.setattr(settings, "SMTP_FROM", "no-reply@example.com")
+    monkeypatch.setattr(settings, "GMAIL_CLIENT_ID", "client-id")
+    monkeypatch.setattr(settings, "GMAIL_CLIENT_SECRET", "client-secret")
+    monkeypatch.setattr(settings, "GMAIL_REFRESH_TOKEN", "refresh-token")
+    monkeypatch.setattr(settings, "GMAIL_SENDER", "no-reply@example.com")
 
 
-def test_send_email_logs_to_console_when_smtp_is_not_configured(caplog, monkeypatch):
-    monkeypatch.setattr(settings, "SMTP_HOST", "")
+def test_send_email_logs_to_console_when_gmail_is_not_configured(
+    caplog, monkeypatch
+):
     monkeypatch.setattr(settings, "ENVIRONMENT", "development")
     caplog.set_level("INFO", logger="habitar.email")
 
@@ -47,8 +71,11 @@ def test_send_email_logs_to_console_when_smtp_is_not_configured(caplog, monkeypa
 
 
 def test_send_email_does_not_log_content_outside_development(caplog, monkeypatch):
-    monkeypatch.setattr(settings, "SMTP_HOST", "")
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "GMAIL_CLIENT_ID", "")
+    monkeypatch.setattr(settings, "GMAIL_CLIENT_SECRET", "")
+    monkeypatch.setattr(settings, "GMAIL_REFRESH_TOKEN", "")
+    monkeypatch.setattr(settings, "GMAIL_SENDER", "")
     caplog.set_level("INFO", logger="habitar.email")
 
     mailing.send_email(
@@ -58,23 +85,21 @@ def test_send_email_does_not_log_content_outside_development(caplog, monkeypatch
         motivo=MotivoEmail.RESTABLECIMIENTO_CONTRASENA,
     )
 
-    assert "No se envió el correo: falta configurar SMTP_HOST." in caplog.text
+    assert "falta configurar las credenciales de Gmail API" in caplog.text
     assert "123456" not in caplog.text
     assert "alumno@example.com" not in caplog.text
 
 
-@pytest.mark.parametrize("smtp_user", ["", "smtp-user"])
-def test_send_email_sends_message_over_tls(smtp_user, monkeypatch):
+def test_send_email_sends_message_via_gmail_api(monkeypatch):
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
-    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.com")
-    monkeypatch.setattr(settings, "SMTP_PORT", 2525)
-    monkeypatch.setattr(settings, "SMTP_FROM", "Habitar <no-reply@example.com>")
-    monkeypatch.setattr(settings, "SMTP_USER", smtp_user)
-    monkeypatch.setattr(settings, "SMTP_PASSWORD", "smtp-password")
-    smtp_server = MagicMock()
-    smtp_server.__enter__.return_value = smtp_server
+    monkeypatch.setattr(
+        settings, "GMAIL_SENDER", "Habitar <no-reply@example.com>"
+    )
+    gmail_service = MagicMock()
 
-    with patch.object(mailing.smtplib, "SMTP", return_value=smtp_server) as smtp:
+    with patch.object(
+        mailing, "_get_gmail_service", return_value=gmail_service
+    ) as get_service:
         sent = mailing.send_email(
             "alumno@example.com",
             "Alta de usuario",
@@ -84,15 +109,13 @@ def test_send_email_sends_message_over_tls(smtp_user, monkeypatch):
         )
 
     assert sent is True
-    smtp.assert_called_once_with("smtp.example.com", 2525, timeout=15)
-    smtp_server.starttls.assert_called_once_with()
-    if smtp_user:
-        smtp_server.login.assert_called_once_with(smtp_user, "smtp-password")
-    else:
-        smtp_server.login.assert_not_called()
-
-    sent_message = smtp_server.send_message.call_args.args[0]
-    assert isinstance(sent_message, EmailMessage)
+    get_service.assert_called_once_with()
+    send_message = gmail_service.users.return_value.messages.return_value.send
+    send_message.assert_called_once()
+    assert send_message.call_args.kwargs["userId"] == "me"
+    sent_message = BytesParser(policy=policy.default).parsebytes(
+        base64.urlsafe_b64decode(send_message.call_args.kwargs["body"]["raw"])
+    )
     assert sent_message["From"] == "Habitar <no-reply@example.com>"
     assert sent_message["To"] == "alumno@example.com"
     assert sent_message["Subject"] == "Alta de usuario"
@@ -105,11 +128,9 @@ def test_send_email_sends_message_over_tls(smtp_user, monkeypatch):
 
 def test_send_email_includes_html_alternative(monkeypatch):
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
-    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.com")
-    smtp_server = MagicMock()
-    smtp_server.__enter__.return_value = smtp_server
+    gmail_service = MagicMock()
 
-    with patch.object(mailing.smtplib, "SMTP", return_value=smtp_server):
+    with patch.object(mailing, "_get_gmail_service", return_value=gmail_service):
         sent = mailing.send_email(
             "coordinacion@example.com",
             "Resumen",
@@ -122,18 +143,26 @@ def test_send_email_includes_html_alternative(monkeypatch):
         )
 
     assert sent is True
-    mensaje = smtp_server.send_message.call_args.args[0]
+    send_message = gmail_service.users.return_value.messages.return_value.send
+    mensaje = BytesParser(policy=policy.default).parsebytes(
+        base64.urlsafe_b64decode(send_message.call_args.kwargs["body"]["raw"])
+    )
     assert (
         mensaje.get_body(preferencelist=("html",)).get_content().strip()
         == '<a href="https://example.com/actividad">ver detalles de la actividad</a>'
     )
 
 
-def test_send_email_logs_smtp_failure_without_raising(caplog, monkeypatch):
+def test_send_email_logs_gmail_api_failure_without_raising(caplog, monkeypatch):
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
-    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.com")
+    gmail_service = MagicMock()
+    gmail_service.users.return_value.messages.return_value.send.return_value.execute.side_effect = (
+        OSError("connection refused")
+    )
 
-    with patch.object(mailing.smtplib, "SMTP", side_effect=OSError("connection refused")):
+    with patch.object(
+        mailing, "_get_gmail_service", return_value=gmail_service
+    ):
         mailing.send_email(
             "alumno@example.com",
             "Alta",
@@ -147,16 +176,14 @@ def test_send_email_logs_smtp_failure_without_raising(caplog, monkeypatch):
 
 def test_envio_fallido_no_consume_cupo_horario(monkeypatch, db_session):
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
-    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.com")
     monkeypatch.setattr(settings, "SMTP_MAX_POR_HORA", 1)
-    servidor = MagicMock()
-    servidor.__enter__.return_value = servidor
+    gmail_service = MagicMock()
+    gmail_service.users.return_value.messages.return_value.send.return_value.execute.side_effect = [
+        OSError("connection refused"),
+        {"id": "message-id"},
+    ]
 
-    with patch.object(
-        mailing.smtplib,
-        "SMTP",
-        side_effect=[OSError("connection refused"), servidor],
-    ):
+    with patch.object(mailing, "_get_gmail_service", return_value=gmail_service):
         assert not mailing.send_email(
             "alumno@example.com",
             "Primer correo",

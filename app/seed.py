@@ -6,7 +6,14 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import SessionLocal
-from app.models import Carrera, ROL_COORDINACION, TipoCarrera, User
+from app.models import (
+    MOTIVOS_EMAIL,
+    Carrera,
+    CatalogoMotivoEmail,
+    ROL_COORDINACION,
+    TipoCarrera,
+    User,
+)
 from app.models.persona import Persona
 from app.security import hash_password, verify_password
 
@@ -81,6 +88,20 @@ def _seed_carreras(db: Session) -> None:
             )
 
 
+def _seed_motivos_email(db: Session) -> None:
+    codigos_existentes = set(
+        db.scalars(select(CatalogoMotivoEmail.codigo)).all()
+    )
+    for motivo, descripcion in MOTIVOS_EMAIL.items():
+        if motivo.value not in codigos_existentes:
+            db.add(
+                CatalogoMotivoEmail(
+                    codigo=motivo.value,
+                    descripcion=descripcion,
+                )
+            )
+
+
 def seed_all(db: Session) -> None:
     password = settings.DEMO_PASSWORD.strip()
     if not password:
@@ -88,6 +109,7 @@ def seed_all(db: Session) -> None:
 
     _get_or_create_coordinator(db, password)
     _seed_carreras(db)
+    _seed_motivos_email(db)
     db.commit()
 
 

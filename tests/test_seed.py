@@ -14,6 +14,8 @@ from app.models import (
     Faq,
     Inscripcion,
     Mensaje,
+    MOTIVOS_EMAIL,
+    CatalogoMotivoEmail,
     Persona,
     ROL_COORDINACION,
     TipoCarrera,
@@ -42,6 +44,10 @@ def test_seed_creates_only_coordinator_and_listed_careers(db_session, monkeypatc
     assert {"Ingeniería", "Licenciatura"} <= {
         tipo.nombre for tipo in db_session.scalars(select(TipoCarrera))
     }
+    assert {
+        motivo.codigo
+        for motivo in db_session.scalars(select(CatalogoMotivoEmail))
+    } == {motivo.value for motivo in MOTIVOS_EMAIL}
 
     for model in (Actividad, Asistencia, Docente, Estudiante, Faq, Inscripcion, Mensaje):
         assert db_session.scalar(select(func.count()).select_from(model)) == 0
@@ -52,6 +58,10 @@ def test_seed_creates_only_coordinator_and_listed_careers(db_session, monkeypatc
 
     assert db_session.scalar(select(func.count()).select_from(User)) == 1
     assert db_session.scalar(select(func.count()).select_from(Carrera)) == len(CARRERAS)
+    assert (
+        db_session.scalar(select(func.count()).select_from(CatalogoMotivoEmail))
+        == len(MOTIVOS_EMAIL)
+    )
     assert verify_password(password, user.pw_hash)
 
 

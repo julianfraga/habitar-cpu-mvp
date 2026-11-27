@@ -53,12 +53,17 @@ Para registrarte como estudiante nuevo usá un legajo del padrón demo: `1003`-`
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env          # completá DATABASE_URL (Neon), SECRET_KEY y PUBLIC_BASE_URL
+alembic upgrade head
+python -m app.seed
 uvicorn app.main:app --reload
 # http://localhost:8000
 ```
-Al iniciar crea las tablas (`create_all`) y siembra datos demo de forma idempotente.
-Para actualizar una base existente, ejecutá `alembic upgrade head` antes de desplegar;
-`create_all` no agrega columnas a tablas ya creadas.
+`alembic upgrade head` crea/actualiza el esquema; `python -m app.seed` carga
+coordinación, carreras y catálogo de motivos de correo de forma idempotente.
+Si una base existente fue creada con `create_all` y ya tiene el esquema completo,
+no ejecutes la migración inicial sobre ella: después de verificar que coincide con
+el esquema actual, registrá el estado con `alembic stamp head` y ejecutá el seed.
+`stamp` solo registra la versión: no ejecuta backfills de datos de migraciones.
 
 ## Deploy en Render (blueprint)
 1. Push de este repo a GitHub.

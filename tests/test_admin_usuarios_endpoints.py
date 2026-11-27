@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 from fastapi.testclient import TestClient
 
+from app import services
 from app.database import get_db
 from app.main import app
 from app.models import (
@@ -232,6 +233,48 @@ def test_users_panel_search_and_profile_edit(
     assert "q=student%40example.com" in response.headers["location"]
     db_session.refresh(student)
     assert student.estudiante.carrera_id == carrera.id
+
+
+def test_admin_credential_resend_redirects_to_users_panel(
+    admin_client, user_factory, monkeypatch
+):
+    client, _db_session = admin_client
+    student = user_factory(email="student@example.com")
+    queued_users = []
+
+    async def record_resend(user_id):
+        queued_users.append(user_id)
+
+    monkeypatch.setattr(
+        services.mailing,
+        "reenviar_credenciales_async",
+        record_resend,
+    )
+
+    response = client.post(
+        f"/admin/usuarios/{student.id}/reenviar_credenciales"
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/admin/usuarios"
+    assert queued_users == [student.id]
+    assert f"Se regeneró y puso en cola el reenvío de credenciales para {student.email}." in (
+        client.get(response.headers["location"]).text
+    )
+
+
+def test_admin_credential_resend_missing_user_redirects_to_users_panel(
+    admin_client,
+):
+    client, _db_session = admin_client
+
+    response = client.post("/admin/usuarios/99999/reenviar_credenciales")
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/admin/usuarios"
+    assert "No se encontró el usuario seleccionado." in (
+        client.get(response.headers["location"]).text
+    )
 
 
 def test_credit_history_combines_adjustments_and_attendance_in_date_order(
