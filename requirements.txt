@@ -14,3 +14,5 @@ qrcode[pil]==8.0
 python-dotenv==1.0.1
 tzdata==2026.3
 httpx==0.28.1
+google-api-python-client
+google-auth[requests]

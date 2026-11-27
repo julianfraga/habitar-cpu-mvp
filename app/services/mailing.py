@@ -1,12 +1,16 @@
-"""Envío de correos por SMTP o registro en consola durante el desarrollo."""
+"""Envío de correos por Gmail API o registro en consola durante el desarrollo."""
 from __future__ import annotations
 
 import asyncio
+import base64
 import logging
-import smtplib
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from email.utils import parseaddr
+
+from google.auth.transport.requests import Request
+from google.oauth2.credentials import Credentials
+from googleapiclient.discovery import build
 
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -27,6 +31,19 @@ from app.models import (
 logger = logging.getLogger("habitar.email")
 
 
+def _get_gmail_service():
+    creds = Credentials(
+        token=None,
+        refresh_token=settings.GMAIL_REFRESH_TOKEN,
+        token_uri="https://oauth2.googleapis.com/token",
+        client_id=settings.GMAIL_CLIENT_ID,
+        client_secret=settings.GMAIL_CLIENT_SECRET,
+        scopes=["https://www.googleapis.com/auth/gmail.send"],
+    )
+    creds.refresh(Request())
+    return build("gmail", "v1", credentials=creds, cache_discovery=False)
+
+
 def send_email(
     to: str,
     subject: str,
@@ -37,13 +54,22 @@ def send_email(
     html_body: str | None = None,
 ) -> bool:
     es_consola = settings.ENVIRONMENT == "development"
-    if not es_consola and not settings.SMTP_HOST:
-        logger.warning("No se envió el correo: falta configurar SMTP_HOST.")
+    if not es_consola and not all(
+        (
+            settings.GMAIL_CLIENT_ID,
+            settings.GMAIL_CLIENT_SECRET,
+            settings.GMAIL_REFRESH_TOKEN,
+            settings.GMAIL_SENDER,
+        )
+    ):
+        logger.warning(
+            "No se envió el correo: falta configurar las credenciales de Gmail API."
+        )
         return False
 
     remitente_direccion = (
-        parseaddr(settings.SMTP_FROM.strip())[1].lower()
-        or settings.SMTP_USER.strip()
+        parseaddr(settings.GMAIL_SENDER.strip())[1].lower()
+        or settings.GMAIL_SENDER.strip().lower()
         or "(consola-desarrollo)"
     )
     db = SessionLocal()
@@ -126,7 +152,7 @@ def send_email(
     else:
         try:
             msg = EmailMessage()
-            msg["From"] = settings.SMTP_FROM
+            msg["From"] = settings.GMAIL_SENDER
             msg["To"] = to
             msg["Subject"] = subject
             msg.set_content(body)
@@ -141,13 +167,12 @@ def send_email(
                     filename=filename,
                 )
 
-            with smtplib.SMTP(
-                settings.SMTP_HOST, settings.SMTP_PORT, timeout=15
-            ) as server:
-                server.starttls()
-                if settings.SMTP_USER:
-                    server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-                server.send_message(msg)
+            raw = base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
+            service = _get_gmail_service()
+            service.users().messages().send(
+                userId="me",
+                body={"raw": raw},
+            ).execute()
         except Exception as exc:  # noqa: BLE001 - email must never crash a request
             logger.warning("Falló el envío de correo a %s: %s", to, exc)
             _actualizar_estado_correo(db, registro_id, "fallido")

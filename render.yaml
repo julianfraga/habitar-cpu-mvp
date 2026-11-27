@@ -17,3 +17,11 @@ services:
         value: "https://habitar-cpu.onrender.com"
       - key: SESSION_HTTPS_ONLY
         value: "1"   # Render serves HTTPS; send the session cookie only over TLS
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
+        sync: false
+      - key: GMAIL_SENDER
+        sync: false
