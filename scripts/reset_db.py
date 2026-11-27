@@ -1,13 +1,16 @@
-# scripts/reset_db.py
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+
 from app.config import settings
-from app.database import Base, SessionLocal, engine
+from app.database import SessionLocal, engine
 from app.seed import seed_all
 from sqlalchemy import text
 
 
 def reset_database():
-    # Salvaguarda: Evitar ejecución accidental en entorno de producción
-    if settings.ENVIRONMENT == "production":
+    if settings.ENVIRONMENT in {"production", "prod"}:
         print("OPERACIÓN CANCELADA: No podés ejecutar este script en PRODUCCIÓN.")
         return
 
@@ -23,16 +26,14 @@ def reset_database():
         conn.execute(text("DROP SCHEMA public CASCADE;"))
         conn.execute(text("CREATE SCHEMA public;"))
 
-    print("Creando tablas...")
-    Base.metadata.create_all(bind=engine)
+    print("Ejecutando migraciones...")
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    command.upgrade(config, "head")
 
     print("Ejecutando seed...")
-    db = SessionLocal()
-    try:
+    with SessionLocal() as db:
         seed_all(db)
-        print("✅ Base de datos reiniciada con éxito.")
-    finally:
-        db.close()
+    print("✅ Base de datos reiniciada con éxito.")
 
 
 if __name__ == "__main__":
