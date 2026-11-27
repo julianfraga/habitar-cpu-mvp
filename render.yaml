@@ -14,7 +14,7 @@ services:
       - key: APP_NAME
         value: "Módulo Habitar"
       - key: PUBLIC_BASE_URL
-        value: "https://habitar-cpu.onrender.com"
+        sync: false   # paste the Render service URL in the Render dashboard
       - key: SESSION_HTTPS_ONLY
         value: "1"   # Render serves HTTPS; send the session cookie only over TLS
       - key: GMAIL_CLIENT_ID
