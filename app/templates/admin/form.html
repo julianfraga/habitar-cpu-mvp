@@ -38,6 +38,7 @@
         name="titulo"
         value="{{ valores_formulario.get('titulo', a.titulo if a else '') }}"
         required
+        autocomplete="off"
         class="w-full border-width radius-control px-3 py-2"
       >
     </div>
@@ -137,9 +138,9 @@
         <div id="docentes-nuevos" class="space-y-2 mt-3">
           {% for nombre in valores_formulario.get('docentes_nombres', []) %}
             <div class="grid grid-cols-3 gap-2">
-              <input name="docentes_nombres" value="{{ nombre }}" placeholder="Nombre" required class="border-width radius-control px-3 py-2">
-              <input name="docentes_apellidos" value="{{ valores_formulario.get('docentes_apellidos', [])[loop.index0] if loop.index0 < valores_formulario.get('docentes_apellidos', [])|length else '' }}" placeholder="Apellido" required class="border-width radius-control px-3 py-2">
-              <input name="docentes_emails" type="email" value="{{ valores_formulario.get('docentes_emails', [])[loop.index0] if loop.index0 < valores_formulario.get('docentes_emails', [])|length else '' }}" placeholder="Email" required class="border-width radius-control px-3 py-2">
+              <input name="docentes_nombres" value="{{ nombre }}" placeholder="Nombre" autocomplete="off" required class="border-width radius-control px-3 py-2">
+              <input name="docentes_apellidos" value="{{ valores_formulario.get('docentes_apellidos', [])[loop.index0] if loop.index0 < valores_formulario.get('docentes_apellidos', [])|length else '' }}" placeholder="Apellido" autocomplete="off" required class="border-width radius-control px-3 py-2">
+              <input name="docentes_emails" type="email" value="{{ valores_formulario.get('docentes_emails', [])[loop.index0] if loop.index0 < valores_formulario.get('docentes_emails', [])|length else '' }}" placeholder="Email" autocomplete="off" required class="border-width radius-control px-3 py-2">
             </div>
           {% endfor %}
         </div>
@@ -267,6 +268,7 @@
         name="lugar"
         value="{{ 'Virtual' if lugar_virtual else valores_formulario.get('lugar', a.lugar if a else '') }}"
         {% if lugar_virtual %}disabled{% else %}required{% endif %}
+        autocomplete="off"
         class="w-full border-width radius-control px-3 py-2 {{ 'surface-muted text-subtle cursor-disabled' if lugar_virtual }}"
       >
       <input id="lugar-virtual" type="hidden" name="lugar" value="Virtual" {% if not lugar_virtual %}disabled{% endif %}>
@@ -325,7 +327,7 @@
       <div id="preguntas-encuesta-list" class="space-y-2">
         {% for pregunta in preguntas_form %}
         <div class="pregunta-encuesta-item flex gap-2">
-          <input name="preguntas" value="{{ pregunta }}" placeholder="Pregunta" class="w-full border-width radius-control px-3 py-2">
+          <input name="preguntas" value="{{ pregunta }}" placeholder="Pregunta" autocomplete="off" class="w-full border-width radius-control px-3 py-2">
           <button type="button" class="eliminar-pregunta text-link type-body-small weight-medium" aria-label="Eliminar pregunta">Eliminar</button>
         </div>
         {% endfor %}
@@ -493,9 +495,9 @@
     const fila = document.createElement('div');
     fila.className = 'grid grid-cols-3 gap-2';
     fila.innerHTML = `
-      <input name="docentes_nombres" placeholder="Nombre" required class="border-width radius-control px-3 py-2">
-      <input name="docentes_apellidos" placeholder="Apellido" required class="border-width radius-control px-3 py-2">
-      <input name="docentes_emails" type="email" placeholder="Email" required class="border-width radius-control px-3 py-2">
+      <input name="docentes_nombres" placeholder="Nombre" autocomplete="off" required class="border-width radius-control px-3 py-2">
+      <input name="docentes_apellidos" placeholder="Apellido" autocomplete="off" required class="border-width radius-control px-3 py-2">
+      <input name="docentes_emails" type="email" placeholder="Email" autocomplete="off" required class="border-width radius-control px-3 py-2">
     `;
     docentesNuevos.appendChild(fila);
   });
@@ -519,6 +521,7 @@
     const input = document.createElement('input');
     input.name = 'preguntas';
     input.placeholder = 'Pregunta';
+    input.autocomplete = 'off';
     input.className = 'w-full border-width radius-control px-3 py-2';
 
     const eliminar = document.createElement('button');
