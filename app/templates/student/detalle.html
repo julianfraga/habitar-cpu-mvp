@@ -1,8 +1,0 @@
-{% extends "base.html" %}
-{% block title %}{{ a.titulo }}{% endblock %}
-{% block content %}
-<a href="{{ url_for('list_actividades').path }}" class="type-body-small text-link hover-text-underline inline-flex items-center gap-1"><i data-lucide="arrow-left" class="w-4 h-4"></i> Volver a actividades</a>
-<div class="surface-card radius-card elevation-card p-8 mt-3">
-  {% include "student/_actividad_detalle.html" %}
-</div>
-{% endblock %}

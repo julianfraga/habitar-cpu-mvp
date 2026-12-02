@@ -208,8 +208,4 @@ def actividad_detail(
             "list_actividades",
             query_params={"err": "La actividad no está disponible."},
         )
-    contexto = _contexto_detalle(db, actividad_id, user)
-    return render(
-        request, "student/detalle.html", user=user, db=db,
-        **contexto,
-    )
+    return redirect_to(request, "list_actividades")

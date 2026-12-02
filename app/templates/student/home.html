@@ -48,7 +48,7 @@
   {% else %}
     <div class="space-y-2">
       {% for a in proximas %}
-      <a href="{{ url_for('actividad_detail', actividad_id=a.id).path }}" class="flex items-center justify-between border-width radius-control px-4 py-3 surface-page-hover">
+      <a href="{{ url_for('list_actividades').path }}" class="flex items-center justify-between border-width radius-control px-4 py-3 surface-page-hover">
         <div>
           <p class="weight-medium">{{ a.titulo }}</p>
           <p class="type-body-small text-muted"><i data-lucide="calendar" class="inline-block w-4 h-4 icon-baseline-align"></i> {{ a.fecha_inicio|fmt_dt }}, <i data-lucide="map-pin" class="inline-block w-4 h-4 icon-baseline-align"></i> {{ a.lugar }}</p>

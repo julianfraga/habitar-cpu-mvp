@@ -50,7 +50,7 @@
       <div class="flex items-center gap-2">
         <h2 class="weight-semibold type-subheading">
           <a
-            href="{{ url_for('actividad_detail', actividad_id=r.a.id).path }}"
+            href="{{ url_for('list_actividades').path }}"
             data-actividad-detalle
             data-modal-url="{{ url_for('actividad_detail_modal', actividad_id=r.a.id).path }}"
             aria-haspopup="dialog"
@@ -85,7 +85,7 @@
         <span class="text-muted type-body-small">No disponible para reinscripción</span>
       {% else %}
         <a
-          href="{{ url_for('actividad_detail', actividad_id=r.a.id).path }}"
+          href="{{ url_for('list_actividades').path }}"
           data-actividad-detalle
           data-modal-url="{{ url_for('actividad_detail_modal', actividad_id=r.a.id).path }}"
           aria-haspopup="dialog"

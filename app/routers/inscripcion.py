@@ -9,7 +9,7 @@ from app.database import get_db
 from app.models import User
 from app.security import requiere_roles
 from app import services
-from app.services.parsing import to_utc_datetime
+from app.services.parsing import to_local_datetime, to_utc_datetime
 from app.templating import redirect_to, render
 from app.config import settings
 
@@ -32,33 +32,39 @@ def inscribir(
         ) from exc
     except services.inscripcion.EnrollError as exc:
         return redirect_to(
-            request, "actividad_detail", actividad_id=actividad_id,
+            request, "list_actividades",
             query_params={"err": str(exc)},
         )
     # Inscripcion is already durably committed by inscribir(); the confirmation
     # notification is best-effort and must not fail the (successful) inscription.
+    fecha_limite_baja = to_local_datetime(
+    actividad.fecha_inicio
+    - timedelta(hours=settings.MARGEN_BAJA_HORAS)
+    )
     services.notifications.notify_many_best_effort(
         db,
         lambda: [
             (
                 user,
-                f"Inscripción confirmada: '{actividad.titulo}' el "
-                f"{actividad.fecha_inicio.strftime('%d/%m/%Y %H:%M')} "
-                f"en {actividad.lugar or 'el campus'}.",
+                f"Inscripción confirmada: '{actividad.titulo}' el {actividad.fecha_inicio.strftime('%d/%m/%Y %H:%M')} en {actividad.lugar or 'el campus'}."
+                f"Podés darte de baja sin penalización con al menos {settings.MARGEN_BAJA_HORAS} horas de anticipación (hasta {fecha_limite_baja:%H:%M} hs del día {fecha_limite_baja:%d/%m})."
+                f"Con menos de {settings.MARGEN_BAJA_HORAS} horas se suma 1 crédito requerido para completar la cursada."
             )
         ],
         email_subject="Confirmación de inscripción",
         motivo_correo=services.mailing.MotivoEmail.CONFIRMACION_INSCRIPCION,
         context=f"confirmación de inscripción user={user.id} actividad={actividad.id}",
     )
+
     return redirect_to(
-        request, "actividad_detail", actividad_id=actividad_id,
+        request, "list_actividades",
         query_params={
             "msg": "¡Inscripción confirmada! Te enviamos un mail.",
             "notice": (
                 f"Podés darte de baja sin penalización con al menos "
-                f"{settings.MARGEN_BAJA_HORAS} horas de anticipación"
-                f"(hasta {actividad.fecha_inicio-  timedelta(hours=settings.MARGEN_BAJA_HORAS)}). "
+                f"{settings.MARGEN_BAJA_HORAS} horas de anticipación "
+                f"(hasta {fecha_limite_baja:%H:%M} hs del día "
+                f"{fecha_limite_baja:%d/%m}). "
                 f"Con menos de {settings.MARGEN_BAJA_HORAS} horas se suma "
                 "1 crédito requerido para completar la cursada"
             ),
@@ -82,11 +88,11 @@ def baja(
         ) from exc
     except services.inscripcion.EnrollError as exc:
         return redirect_to(
-            request, "actividad_detail", actividad_id=actividad_id,
+            request, "list_actividades",
             query_params={"err": str(exc)},
         )
     return redirect_to(
-        request, "actividad_detail", actividad_id=actividad_id,
+        request, "list_actividades",
         query_params={
             "msg": (
                 f"Te diste de baja. Se sumó 1 crédito requerido por cancelar "

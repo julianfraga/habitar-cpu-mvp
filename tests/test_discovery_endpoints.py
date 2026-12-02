@@ -3,6 +3,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.requests import Request
 
 from app.config import settings
 from app.database import get_db
@@ -15,9 +16,12 @@ from app.models import (
     SuscripcionCupo,
 )
 from app.security import hash_password
+from app.services import mailing
+from app.routers.inscripcion import inscribir as inscribir_endpoint
 from app.services.inscripcion import (
     revocar_penalizaciones_reprogramacion,
 )
+from app.services.parsing import to_local_datetime
 
 
 def _hours_before_start_for_open_unpenalized_activity():
@@ -149,7 +153,7 @@ def test_activity_detail_warns_before_penalized_cancellation(
                 "/login",
                 data={"email": user.email, "password": "password123"},
             )
-            response = client.get(f"/actividades/{activity.id}")
+            response = client.get(f"/actividades/{activity.id}/modal")
     finally:
         app.dependency_overrides.pop(get_db, None)
 
@@ -184,15 +188,19 @@ def test_closed_enrollment_disables_registration_and_shows_badge(
                 "/login",
                 data={"email": user.email, "password": "password123"},
             )
-            detail = client.get(f"/actividades/{activity.id}")
+            detail = client.get(f"/actividades/{activity.id}/modal")
             listing = client.get("/actividades")
+            deprecated_detail = client.get(f"/actividades/{activity.id}")
             enroll = client.post(f"/actividades/{activity.id}/inscribir")
             error_page = client.get(enroll.headers["location"])
     finally:
         app.dependency_overrides.pop(get_db, None)
 
     assert '<button type="button" disabled' in detail.text
+    assert deprecated_detail.status_code == 303
+    assert urlsplit(deprecated_detail.headers["location"]).path == "/actividades"
     assert enroll.status_code == 303
+    assert urlsplit(enroll.headers["location"]).path == "/actividades"
     query = parse_qs(urlsplit(enroll.headers["location"]).query)
     assert "msg" not in query and "err" not in query
     assert "inscripción a esta actividad ya está cerrada" in error_page.text
@@ -248,10 +256,11 @@ def test_student_enrollment_and_cancellation_journeys(
 
     enroll = client.post(f"/actividades/{activity.id}/inscribir")
     assert enroll.status_code == 303
+    assert urlsplit(enroll.headers["location"]).path == "/actividades"
     confirmation = client.get(enroll.headers["location"])
     assert "¡Inscripción confirmada!" in confirmation.text
 
-    detail = client.get(f"/actividades/{activity.id}")
+    detail = client.get(f"/actividades/{activity.id}/modal")
     shows_penalty_warning = (
         "deberás acreditar 1 punto más por baja tardía" in detail.text
     )
@@ -266,6 +275,7 @@ def test_student_enrollment_and_cancellation_journeys(
 
     unenroll = client.post(f"/actividades/{activity.id}/baja")
     assert unenroll.status_code == 303
+    assert urlsplit(unenroll.headers["location"]).path == "/actividades"
     result = client.get(unenroll.headers["location"])
     db_session.refresh(user.estudiante)
     db_session.refresh(enrollment)
@@ -413,7 +423,8 @@ def test_finalized_activity_shows_badge_and_cannot_be_unenrolled(
                 "/login",
                 data={"email": user.email, "password": "password123"},
             )
-            detail = client.get(f"/actividades/{activity.id}")
+            detail = client.get(f"/actividades/{activity.id}/modal")
+            deprecated_detail = client.get(f"/actividades/{activity.id}")
             listing = client.get("/actividades")
             unenroll = client.post(f"/actividades/{activity.id}/baja")
             error_page = client.get(unenroll.headers["location"])
@@ -423,6 +434,8 @@ def test_finalized_activity_shows_badge_and_cannot_be_unenrolled(
     assert "finalizada" in detail.text.lower()
     assert "No es posible darse de baja" in detail.text
     assert "/baja" not in detail.text
+    assert deprecated_detail.status_code == 303
+    assert urlsplit(deprecated_detail.headers["location"]).path == "/actividades"
     assert "finalizada" in listing.text.lower()
     assert unenroll.status_code == 303
     query = parse_qs(urlsplit(unenroll.headers["location"]).query)
@@ -430,8 +443,8 @@ def test_finalized_activity_shows_badge_and_cannot_be_unenrolled(
     assert "actividad ya finalizada" in error_page.text
 
 
-def test_inscription_confirmation_shows_cancellation_policy_below_banner(
-    db_session, user_factory, carrera_factory, actividad_factory
+def test_inscription_confirmation_formats_cancellation_cutoff_in_local_time(
+    db_session, user_factory, carrera_factory, actividad_factory, monkeypatch
 ):
     if _hours_before_start_for_open_unpenalized_activity() == 0:
         pytest.skip("No hay intervalo futuro con los umbrales configurados en 0.")
@@ -439,6 +452,7 @@ def test_inscription_confirmation_shows_cancellation_policy_below_banner(
     user.pw_hash = hash_password("password123")
     user.carrera_id = carrera_factory().id
     user.debe_cambiar_pw = False
+    monkeypatch.setattr(mailing, "send_email", lambda *_args, **_kwargs: True)
     activity = actividad_factory(
         estado=ESTADO_PUBLICADA,
         fecha_inicio=datetime.now(timezone.utc)
@@ -448,35 +462,45 @@ def test_inscription_confirmation_shows_cancellation_policy_below_banner(
     )
     db_session.commit()
 
-    def override_get_db():
-        yield db_session
-
-    app.dependency_overrides[get_db] = override_get_db
-    try:
-        with TestClient(app, follow_redirects=True) as client:
-            client.post(
-                "/login",
-                data={"email": user.email, "password": "password123"},
-            )
-            response = client.post(f"/actividades/{activity.id}/inscribir")
-    finally:
-        app.dependency_overrides.pop(get_db, None)
-
-    assert response.status_code == 200
-    confirmation_position = response.text.index("¡Inscripción confirmada!")
-    fecha_limite_baja = activity.fecha_inicio - timedelta(
-        hours=settings.MARGEN_BAJA_HORAS
+    path = f"/actividades/{activity.id}/inscribir"
+    request = Request(
+        {
+            "type": "http",
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "server": ("testserver", 80),
+            "client": ("testclient", 50000),
+            "path": path,
+            "raw_path": path.encode(),
+            "query_string": b"",
+            "headers": [],
+            "root_path": "",
+            "router": app.router,
+            "session": {},
+        }
     )
-    reminder_position = response.text.index(
+    response = inscribir_endpoint(request, activity.id, user, db_session)
+
+    assert response.status_code == 303
+    fecha_limite_baja = to_local_datetime(
+        activity.fecha_inicio - timedelta(hours=settings.MARGEN_BAJA_HORAS)
+    )
+    notice = next(
+        alert["message"]
+        for alert in request.session["flash_messages"]
+        if alert["level"] == "info"
+    )
+    assert (
         f"Podés darte de baja sin penalización con al menos "
-        f"{settings.MARGEN_BAJA_HORAS} horas de anticipación"
-        f"(hasta {fecha_limite_baja})."
+        f"{settings.MARGEN_BAJA_HORAS} horas de anticipación "
+        f"(hasta {fecha_limite_baja:%H:%M} hs del día {fecha_limite_baja:%d/%m})."
+        in notice
     )
-    assert confirmation_position < reminder_position
     assert (
         f"Con menos de {settings.MARGEN_BAJA_HORAS} horas se suma "
         "1 crédito requerido para completar la cursada"
-        in response.text
+        in notice
     )
 
 
