@@ -37,6 +37,55 @@
 
   window.showToast = showToast;
 
+  const desktopBreakpoint = window.matchMedia("(min-width: 1024px)");
+  desktopBreakpoint.addEventListener("change", (event) => {
+    if (event.matches) {
+      document.querySelectorAll("#mobile-navigation[open]").forEach((navigation) => {
+        if (navigation instanceof HTMLDialogElement) navigation.close();
+      });
+    }
+  });
+
+  function bindMobileNavigation(container = document) {
+    const navToggle = container.querySelector("#nav-toggle");
+    const mobileNavigation = container.querySelector("#mobile-navigation");
+    const navClose = container.querySelector("#nav-close");
+    if (
+      !(navToggle instanceof HTMLButtonElement) ||
+      !(mobileNavigation instanceof HTMLDialogElement) ||
+      !(navClose instanceof HTMLButtonElement)
+    ) {
+      return;
+    }
+
+    const syncNavigationToggle = () => {
+      navToggle.setAttribute("aria-expanded", String(mobileNavigation.open));
+      navToggle.setAttribute(
+        "aria-label",
+        mobileNavigation.open ? "Cerrar menú" : "Abrir menú",
+      );
+    };
+
+    navToggle.addEventListener("click", () => {
+      if (!desktopBreakpoint.matches && !mobileNavigation.open) {
+        mobileNavigation.showModal();
+      }
+    });
+    navClose.addEventListener("click", () => mobileNavigation.close());
+    mobileNavigation.addEventListener("close", syncNavigationToggle);
+    mobileNavigation.addEventListener("click", (event) => {
+      if (event.target === mobileNavigation) mobileNavigation.close();
+    });
+    mobileNavigation.querySelectorAll("a[href]").forEach((link) => {
+      link.addEventListener("click", () => {
+        if (mobileNavigation.open) mobileNavigation.close();
+      });
+    });
+    syncNavigationToggle();
+  }
+
+  bindMobileNavigation();
+
   function scheduleToastDismiss(toast) {
     window.setTimeout(() => toast.remove(), 6000);
   }
@@ -103,9 +152,14 @@
 
     const currentHeader = document.querySelector("body > header");
     const nextHeader = nextDocument.querySelector("body > header");
-    if (currentHeader && nextHeader) currentHeader.replaceWith(nextHeader);
-    else if (currentHeader) currentHeader.remove();
-    else if (nextHeader) document.body.prepend(nextHeader);
+    if (currentHeader && nextHeader) {
+      currentHeader.replaceWith(nextHeader);
+      bindMobileNavigation(nextHeader);
+    } else if (currentHeader) currentHeader.remove();
+    else if (nextHeader) {
+      document.body.prepend(nextHeader);
+      bindMobileNavigation(nextHeader);
+    }
 
     const currentToasts = document.getElementById("toast-region");
     const nextToasts = nextDocument.getElementById("toast-region");
@@ -151,17 +205,6 @@
       window.location.assign(clearFilters.dataset.clearFilters);
     }
 
-    const navToggle = event.target instanceof Element
-      ? event.target.closest("#nav-toggle")
-      : null;
-    const siteNavigation = navToggle && document.getElementById("site-navigation");
-    if (navToggle && siteNavigation) {
-      const isExpanded = navToggle.getAttribute("aria-expanded") === "true";
-      navToggle.setAttribute("aria-expanded", String(!isExpanded));
-      navToggle.setAttribute("aria-label", isExpanded ? "Abrir menú" : "Cerrar menú");
-      siteNavigation.classList.toggle("hidden", isExpanded);
-      siteNavigation.classList.toggle("flex", !isExpanded);
-    }
   });
 
   document.addEventListener("change", (event) => {

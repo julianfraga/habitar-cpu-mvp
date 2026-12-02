@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Mensajes internos{% endblock %}
 {% block content %}
-<a href="{{ url_for('notificaciones').path }}" class="type-body-small text-link hover-text-underline">Volver a notificaciones</a>
 <h1 class="type-heading weight-bold mt-3 mb-5">Mensajes internos</h1>
 
 {% if form_error %}
@@ -39,7 +38,7 @@
 
   <div>
     <label for="asunto" class="block type-body-small weight-medium mb-1">Asunto</label>
-    <input id="asunto" name="asunto" maxlength="200" required class="w-full border-width border-field radius-control px-3 py-2 type-body-small focus-no-outline focus:focus-ring-width focus-ring-brand">
+    <input id="asunto" name="asunto" maxlength="200" autocomplete="off" required class="w-full border-width border-field radius-control px-3 py-2 type-body-small focus-no-outline focus:focus-ring-width focus-ring-brand">
   </div>
 
   <div>
