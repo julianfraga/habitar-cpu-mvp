@@ -33,3 +33,7 @@ class Carrera(Base):
 
     def __repr__(self) -> str:
         return f"<Carrera(id={self.id}, nombre='{self.nombre}', tipo_id={self.tipo_id})>"
+
+    @property
+    def nombre_completo(self) -> str:
+        return f"{self.tipo.nombre} {self.nombre}"

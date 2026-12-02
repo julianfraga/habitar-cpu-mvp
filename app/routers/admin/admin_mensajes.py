@@ -45,7 +45,7 @@ def _compose_page(
                 for estudiante in context.estudiantes
             ],
             "carreras": [
-                {"id": f"carrera_{carrera.id}", "tipo": "Carrera", "texto": carrera.nombre}
+                {"id": f"carrera_{carrera.id}", "tipo": "Carrera", "texto": carrera.nombre_completo}
                 for carrera in context.carreras
             ],
             "actividades": [
