@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, Integer, String, func
+from sqlalchemy import DateTime, Index, Integer, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -17,6 +17,15 @@ if TYPE_CHECKING:
 
 class Persona(Base):
     __tablename__ = "personas"
+    __table_args__ = (
+        Index(
+            "uq_personas_email_normalizado",
+            text("lower(trim(email))"),
+            unique=True,
+            postgresql_where=text("email IS NOT NULL AND trim(email) <> ''"),
+            sqlite_where=text("email IS NOT NULL AND trim(email) <> ''"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     nombre: Mapped[str] = mapped_column(String(120), nullable=False)

@@ -52,7 +52,7 @@ Para registrarte como estudiante nuevo usá un legajo del padrón demo: `1003`-`
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env          # completá DATABASE_URL (Neon), SECRET_KEY y PUBLIC_BASE_URL
+cp .env.example .env          # completá DATABASE_URL, SECRET_KEY, PUBLIC_BASE_URL y DEMO_PASSWORD
 alembic upgrade head
 python -m app.seed
 uvicorn app.main:app --reload
@@ -60,10 +60,10 @@ uvicorn app.main:app --reload
 ```
 `alembic upgrade head` crea/actualiza el esquema; `python -m app.seed` carga
 coordinación, carreras y catálogo de motivos de correo de forma idempotente.
-Si una base existente fue creada con `create_all` y ya tiene el esquema completo,
-no ejecutes la migración inicial sobre ella: después de verificar que coincide con
-el esquema actual, registrá el estado con `alembic stamp head` y ejecutá el seed.
-`stamp` solo registra la versión: no ejecuta backfills de datos de migraciones.
+Si una base existente fue creada con `create_all`, verificá qué revisión refleja su
+esquema y registrá esa revisión con `alembic stamp <revision>` antes de ejecutar
+`alembic upgrade head`. No uses `stamp head` si faltan cambios de la última migración:
+`stamp` solo registra la versión, no ejecuta migraciones ni backfills.
 
 ## Deploy en Render (blueprint)
 1. Push de este repo a GitHub.
@@ -96,7 +96,7 @@ app/
 - **Notificaciones internas** → alertas automáticas en `notifications`; coordinación envía mensajes individuales o masivos desde `/admin/mensajes`. Broadcast usa recibos por estudiante en `mensaje_lecturas`.
 - **Bandeja del usuario** → `/notificaciones` separa notificaciones automáticas y mensajes; abrir mensaje registra lectura.
 - **Dash/Plotly** → Chart.js renderizado en el servidor.
-- **Migraciones** → `Base.metadata.create_all` al iniciar; Alembic aplica cambios a bases existentes.
+- **Migraciones** → `alembic upgrade head` aplica y registra revisiones antes del seed y del inicio de la app.
 - **Datos de estudiantes** → perfil `Estudiante` 1:1 con `User`; créditos acreditados,
   requeridos y penalizaciones quedan individuales. `required_credits` suma base y penalización.
 

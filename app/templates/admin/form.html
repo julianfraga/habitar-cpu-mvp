@@ -125,28 +125,99 @@
         </select>
       </div>
 
-      <div>
-        <label class="block type-body-small weight-medium mb-1">Docentes</label>
-        <select name="docentes_ids" multiple class="w-full border-width radius-control px-3 py-2 min-h-28">
-          {% for d in docentes %}
-            <option value="{{ d.id }}" {% if d.id|string in valores_formulario.get('docentes_ids', []) or not valores_formulario and a and d in a.docentes %}selected{% endif %}>
-              {{ d.nombre_completo }}
-            </option>
-          {% endfor %}
-        </select>
-        <p class="type-caption text-muted mt-1">Usá Ctrl o Cmd para seleccionar varios.</p>
-        <div id="docentes-nuevos" class="space-y-2 mt-3">
-          {% for nombre in valores_formulario.get('docentes_nombres', []) %}
-            <div class="grid grid-cols-3 gap-2">
-              <input name="docentes_nombres" value="{{ nombre }}" placeholder="Nombre" autocomplete="off" required class="border-width radius-control px-3 py-2">
-              <input name="docentes_apellidos" value="{{ valores_formulario.get('docentes_apellidos', [])[loop.index0] if loop.index0 < valores_formulario.get('docentes_apellidos', [])|length else '' }}" placeholder="Apellido" autocomplete="off" required class="border-width radius-control px-3 py-2">
-              <input name="docentes_emails" type="email" value="{{ valores_formulario.get('docentes_emails', [])[loop.index0] if loop.index0 < valores_formulario.get('docentes_emails', [])|length else '' }}" placeholder="Email" autocomplete="off" required class="border-width radius-control px-3 py-2">
+      <div class="sm:col-span-2" role="group" aria-labelledby="docentes-titulo">
+        <p id="docentes-titulo" class="block type-body-small weight-medium mb-1">Docentes</p>
+        <div
+          id="docentes-selector"
+          data-search-url="{{ url_for('buscar_docentes').path }}"
+          class="space-y-2"
+        >
+          <div class="grid sm:grid-cols-3 gap-2">
+            <div>
+              <label for="docente-nombre" class="block type-caption text-muted mb-1">Nombre</label>
+              <input
+                id="docente-nombre"
+                type="text"
+                autocomplete="off"
+                aria-autocomplete="list"
+                aria-controls="docentes-sugerencias"
+                aria-expanded="false"
+                class="w-full border-width radius-control px-3 py-2"
+              >
             </div>
+            <div>
+              <label for="docente-apellido" class="block type-caption text-muted mb-1">Apellido</label>
+              <input
+                id="docente-apellido"
+                type="text"
+                autocomplete="off"
+                aria-autocomplete="list"
+                aria-controls="docentes-sugerencias"
+                aria-expanded="false"
+                class="w-full border-width radius-control px-3 py-2"
+              >
+            </div>
+            <div>
+              <label for="docente-email" class="block type-caption text-muted mb-1">Correo electrónico</label>
+              <input
+                id="docente-email"
+                type="email"
+                autocomplete="off"
+                aria-autocomplete="list"
+                aria-controls="docentes-sugerencias"
+                aria-expanded="false"
+                class="w-full border-width radius-control px-3 py-2"
+              >
+            </div>
+          </div>
+
+          <ul
+            id="docentes-sugerencias"
+            role="listbox"
+            class="hidden list-none m-0 p-0 surface-card border-width radius-control elevation-card overflow-hidden"
+          ></ul>
+          <p id="docentes-estado" role="status" aria-live="polite" class="type-caption text-muted"></p>
+
+          <div id="docentes-chips" class="flex flex-wrap gap-2">
+          {% for d in docentes %}
+            {% if d.id|string in valores_formulario.get('docentes_ids', []) or not valores_formulario and a and d in a.docentes %}
+              <div
+                data-docente-chip
+                data-docente-id="{{ d.id }}"
+                data-email="{{ (d.persona.email or '')|trim|lower }}"
+                class="inline-flex items-center gap-2 px-3 py-1 radius-control surface-muted type-caption"
+              >
+                <span>{{ d.nombre_completo }}{% if d.persona.email %} · {{ d.persona.email }}{% endif %}</span>
+                <input type="hidden" name="docentes_ids" value="{{ d.id }}">
+                <button type="button" data-quitar-docente aria-label="Quitar {{ d.nombre_completo }}" class="text-link weight-bold">×</button>
+              </div>
+            {% endif %}
           {% endfor %}
+          {% set docentes_apellidos = valores_formulario.get('docentes_apellidos', []) %}
+          {% set docentes_emails = valores_formulario.get('docentes_emails', []) %}
+          {% for nombre in valores_formulario.get('docentes_nombres', []) %}
+            {% set apellido = docentes_apellidos[loop.index0] if loop.index0 < docentes_apellidos|length else '' %}
+            {% set email = docentes_emails[loop.index0] if loop.index0 < docentes_emails|length else '' %}
+            {% if nombre or apellido or email %}
+              <div
+                data-docente-chip
+                data-email="{{ email|trim|lower }}"
+                class="inline-flex items-center gap-2 px-3 py-1 radius-control surface-muted type-caption"
+              >
+                <span>{{ nombre }} {{ apellido }}{% if email %} · {{ email }}{% endif %}</span>
+                <input type="hidden" name="docentes_nombres" value="{{ nombre }}">
+                <input type="hidden" name="docentes_apellidos" value="{{ apellido }}">
+                <input type="hidden" name="docentes_emails" value="{{ email }}">
+                <button type="button" data-quitar-docente aria-label="Quitar {{ nombre }} {{ apellido }}" class="text-link weight-bold">×</button>
+              </div>
+            {% endif %}
+          {% endfor %}
+          </div>
+
+          <button type="button" id="agregar-docente" class="type-body-small text-link hover-text-underline">
+            Agregar docente
+          </button>
         </div>
-        <button type="button" id="agregar-docente" class="type-body-small text-link hover-text-underline mt-2">
-          Agregar docente sin usuario
-        </button>
       </div>
 
     </div>

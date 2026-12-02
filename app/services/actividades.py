@@ -1,11 +1,12 @@
 """Actividad catalogue service (E-02 discovery, E-08 admin CRUD)."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.schemas.forms import ActividadForm
@@ -214,6 +215,40 @@ def validar_creditos(valor: object) -> Decimal:
     return creditos
 
 
+def normalizar_email_docente(email: str) -> str:
+    return email.strip().lower()
+
+
+def buscar_docentes(
+    db: Session,
+    consulta: str,
+    *,
+    limite: int = 10,
+) -> list[Docente]:
+    consulta_limpia = " ".join(consulta.split())
+    if len(consulta_limpia) < 2:
+        return []
+
+    consulta_escapada = (
+        consulta_limpia.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_")
+    )
+    termino = f"%{consulta_escapada}%"
+    return (
+        db.query(Docente)
+        .join(Docente.persona)
+        .filter(
+            or_(
+                Persona.nombre.ilike(termino, escape="\\"),
+                Persona.apellido.ilike(termino, escape="\\"),
+                Persona.email.ilike(termino, escape="\\"),
+            )
+        )
+        .order_by(Persona.apellido, Persona.nombre, Persona.email)
+        .limit(limite)
+        .all()
+    )
+
+
 def resolver_docentes(
     db: Session,
     datos: DocentesInput,
@@ -228,17 +263,29 @@ def resolver_docentes(
 
     nombres_limpios = [" ".join(nombre.split()) for nombre in nombres]
     apellidos_limpios = [" ".join(apellido.split()) for apellido in apellidos]
-    emails_limpios = [" ".join(email.split()).lower() for email in emails]
+    emails_limpios = [normalizar_email_docente(email) for email in emails]
     for nombre, apellido, email in zip(nombres_limpios, apellidos_limpios, emails_limpios):
         if bool(nombre) != bool(apellido) or bool(nombre) != bool(email) or bool(apellido) != bool(email):
             raise ValueError("Ingresá nombre, apellido y email para cada docente nuevo.")
+        if nombre and (
+            len(nombre) > 120
+            or len(apellido) > 120
+            or len(email) > 120
+            or re.fullmatch(r"[^@\s]+@[^@\s]+", email) is None
+        ):
+            raise ValueError("Ingresá datos válidos para cada docente nuevo.")
 
     docentes = []
+    docentes_por_email: dict[str, Docente] = {}
     if docentes_ids:
         encontrados = db.query(Docente).filter(Docente.id.in_(set(docentes_ids))).all()
         if len(encontrados) != len(set(docentes_ids)):
             raise ValueError("Uno o más docentes seleccionados no existen.")
         docentes.extend(encontrados)
+        for docente in encontrados:
+            email_existente = normalizar_email_docente(docente.persona.email or "")
+            if email_existente:
+                docentes_por_email[email_existente] = docente
 
     por_nombre = {
         (" ".join(d.persona.nombre.split()).casefold(), " ".join(d.persona.apellido.split()).casefold()): d
@@ -249,9 +296,18 @@ def resolver_docentes(
         if not nombre and not apellido:
             continue
         clave = (nombre.casefold(), apellido.casefold())
+        docente_por_email = docentes_por_email.get(email)
+        if docente_por_email is not None:
+            nombre_existente = " ".join(docente_por_email.persona.nombre.split()).casefold()
+            apellido_existente = " ".join(docente_por_email.persona.apellido.split()).casefold()
+            if (nombre_existente, apellido_existente) != clave:
+                raise ValueError("El email ya está asociado a otra persona.")
+            docentes.append(docente_por_email)
+            continue
+
         personas = (
             db.query(Persona)
-            .filter(func.lower(Persona.email) == email)
+            .filter(func.lower(func.trim(Persona.email)) == email)
             .all()
         )
         if len(personas) > 1:
@@ -271,7 +327,7 @@ def resolver_docentes(
             db.add(docente)
         elif docente is not None:
             if docente.persona.email:
-                email_existente = docente.persona.email.strip().lower()
+                email_existente = normalizar_email_docente(docente.persona.email)
                 if email_existente != email:
                     raise ValueError(
                         "El docente ya tiene otro email asociado; seleccioná el docente existente."
@@ -285,6 +341,7 @@ def resolver_docentes(
             db.add(docente)
 
         por_nombre[clave] = docente
+        docentes_por_email[email] = docente
         docentes.append(docente)
     return list({docente.id if docente.id is not None else id(docente): docente for docente in docentes}.values())
 

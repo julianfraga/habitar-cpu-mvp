@@ -84,7 +84,6 @@ def nueva(
 ):
     form_data = {}
     copiada_de = None
-    duracion_inicial = "01:00"
     if copiar_de is not None:
         copiada_de = services.actividades.get(db, copiar_de)
         if copiada_de is None:
@@ -97,17 +96,62 @@ def nueva(
         form_data["fecha_inicio"] = ""
         form_data["fecha_fin"] = ""
         form_data["modo_finalizacion"] = "duracion"
-        duracion_inicial = str(form_data["duracion"])
-
-    return render(
-        request, "admin/form.html", user=user, db=db,
-        a=None, docentes=get_docentes(db), tipos=[TIPO_PRESENCIAL, TIPO_VIRTUAL],
-        lista_carreras=services.carreras.get_carreras(db),
-        duracion_inicial=duracion_inicial,
-        fecha_hoy=date.today().isoformat(),
+    return _render_new_form(
+        request,
+        user,
+        db,
         form_data=form_data,
         copiada_de=copiada_de,
     )
+
+
+def _render_new_form(
+    request: Request,
+    user: User,
+    db: Session,
+    *,
+    form_data: dict[str, object] | None = None,
+    error: str | None = None,
+    copiada_de: Actividad | None = None,
+) -> _TemplateResponse:
+    values = form_data or {}
+    return render(
+        request,
+        "admin/form.html",
+        user=user,
+        db=db,
+        a=None,
+        docentes=get_docentes(db),
+        tipos=[TIPO_PRESENCIAL, TIPO_VIRTUAL],
+        lista_carreras=services.carreras.get_carreras(db),
+        duracion_inicial=str(values.get("duracion") or "01:00"),
+        fecha_hoy=date.today().isoformat(),
+        form_data=values,
+        error=error,
+        copiada_de=copiada_de,
+    )
+
+
+@router.get("/docentes/buscar", name="buscar_docentes")
+def buscar_docentes(
+    q: Annotated[str, Query(min_length=2, max_length=100)],
+    user: User = Depends(REQUIERE_ADMIN),
+    db: Session = Depends(get_db),
+) -> dict[str, list[dict[str, int | str]]]:
+    coincidencias = services.actividades.buscar_docentes(db, q)
+    return {
+        "docentes": [
+            {
+                "id": docente.id,
+                "nombre": docente.persona.nombre,
+                "apellido": docente.persona.apellido,
+                "email": services.actividades.normalizar_email_docente(
+                    docente.persona.email or ""
+                ),
+            }
+            for docente in coincidencias
+        ]
+    }
 
 
 def _render_edit_form(
@@ -143,7 +187,13 @@ def crear(
         contexto = services.actividades.crear_contexto_actividad(form, db)
     except ValueError as exc:
         db.rollback()
-        return redirect_to(request, "nueva", query_params={"err": str(exc)})
+        return _render_new_form(
+            request,
+            user,
+            db,
+            form_data=services.actividades.actividad_form_data(form),
+            error=str(exc),
+        )
     services.actividades.create(
         db,
         contexto,

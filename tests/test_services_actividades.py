@@ -3,6 +3,7 @@ from dataclasses import replace
 from decimal import Decimal
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from app.config import settings
 from app.models import (
@@ -18,6 +19,7 @@ from app.models import (
 from app.services.actividades import (
     ActividadContext,
     DocentesInput,
+    buscar_docentes,
     clasificar_cambio_fecha,
     cancelar_y_republicar,
     create,
@@ -459,6 +461,63 @@ def test_resolver_docentes_creates_and_links_persona_for_new_docente(db_session)
     assert resultado[0].persona.apellido == "Invitada"
     assert resultado[0].persona.email == "eva@example.com"
     assert resultado[0].persona.docente is resultado[0]
+
+
+def test_buscar_docentes_encuentra_nombre_apellido_y_email(db_session):
+    docente = Docente(
+        persona=Persona(
+            nombre="Eva",
+            apellido="Invitada",
+            email="eva@example.com",
+        )
+    )
+    db_session.add(docente)
+    db_session.commit()
+
+    assert buscar_docentes(db_session, "Eva") == [docente]
+    assert buscar_docentes(db_session, "Invitada") == [docente]
+    assert buscar_docentes(db_session, "example.com") == [docente]
+    assert buscar_docentes(db_session, "e") == []
+    assert buscar_docentes(db_session, "%%") == []
+
+
+def test_email_persona_es_unico_ignorando_mayusculas_y_espacios(db_session):
+    db_session.add(Persona(nombre="Eva", apellido="Invitada", email="Eva@example.com"))
+    db_session.commit()
+    db_session.add(Persona(nombre="Otra", apellido="Persona", email=" eva@EXAMPLE.com "))
+
+    with pytest.raises(IntegrityError):
+        db_session.commit()
+    db_session.rollback()
+
+
+def test_resolver_docentes_deduplica_emails_normalizados(db_session):
+    resultado = resolver_docentes(
+        db_session,
+        DocentesInput(
+            ids=[],
+            nombres=["Eva", " Eva "],
+            apellidos=["Invitada", "  Invitada "],
+            emails=["EVA@example.com", " eva@EXAMPLE.com "],
+        ),
+    )
+
+    assert len(resultado) == 1
+    assert db_session.query(Docente).count() == 1
+    assert resultado[0].persona.email == "eva@example.com"
+
+
+def test_resolver_docentes_rechaza_email_invalido(db_session):
+    with pytest.raises(ValueError, match="datos válidos"):
+        resolver_docentes(
+            db_session,
+            DocentesInput(
+                ids=[],
+                nombres=["Eva"],
+                apellidos=["Invitada"],
+                emails=["correo-invalido"],
+            ),
+        )
 
 
 def test_resolver_docentes_rechaza_email_asociado_a_otro_nombre(db_session):

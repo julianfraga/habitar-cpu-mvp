@@ -157,6 +157,51 @@ def test_admin_activities_pages_require_coordination_role(
     assert response.status_code == 403
 
 
+def test_admin_teacher_search_returns_matching_teachers(admin_actividades_client):
+    client, db_session, docente, _ = admin_actividades_client
+
+    response = client.get(
+        "/admin/actividades/docentes/buscar",
+        params={"q": "docente@"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "docentes": [
+            {
+                "id": docente.docente_id,
+                "nombre": docente.nombre,
+                "apellido": docente.apellido,
+                "email": "docente@unsam.edu.ar",
+            }
+        ]
+    }
+    assert db_session.query(Docente).count() == 1
+    assert client.get(
+        "/admin/actividades/docentes/buscar",
+        params={"q": "d"},
+    ).status_code == 422
+
+
+def test_create_activity_preserves_invalid_teacher_chips_without_saving_them(
+    admin_actividades_client,
+):
+    client, db_session, docente, carrera = admin_actividades_client
+    data = actividad_form_data(docente.docente_id, carrera.id)
+    data["docentes_nombres"] = ["Nueva"]
+    data["docentes_apellidos"] = ["Docente"]
+    data["docentes_emails"] = ["correo-invalido"]
+
+    response = client.post("/admin/actividades", data=data)
+
+    assert response.status_code == 200
+    assert "Ingresá datos válidos para cada docente nuevo." in response.text
+    assert 'name="docentes_emails" value="correo-invalido"' in response.text
+    assert f'name="docentes_ids" value="{docente.docente_id}"' in response.text
+    assert db_session.query(Actividad).count() == 0
+    assert db_session.query(Docente).count() == 1
+
+
 def test_admin_activities_crud_lifecycle(admin_actividades_client):
     client, db_session, docente, carrera = admin_actividades_client
 
@@ -173,6 +218,9 @@ def test_admin_activities_crud_lifecycle(admin_actividades_client):
     )
     assert 'aria-label="Eliminar pregunta"' in new_page.text
     assert 'title="Pregunta' not in new_page.text
+    assert 'id="docentes-selector"' in new_page.text
+    assert 'name="docentes_ids" multiple' not in new_page.text
+    assert 'id="docente-email"' in new_page.text
 
     create_response = client.post(
         "/admin/actividades",
@@ -217,7 +265,7 @@ def test_admin_activities_crud_lifecycle(admin_actividades_client):
     assert actividad.titulo in edit_response.text
     assert 'name="fecha_inicio"\n          value="2030-01-10T10:00"' in edit_response.text
     assert 'name="fecha_fin"\n          value="2030-01-10T12:00"' in edit_response.text
-    assert f'value="{docente.docente_id}" selected' in edit_response.text
+    assert f'data-docente-id="{docente.docente_id}"' in edit_response.text
     assert f'data-id="{carrera.id}"' in edit_response.text
 
     update_data = actividad_form_data(docente.docente_id, carrera.id, titulo="Actividad actualizada")
