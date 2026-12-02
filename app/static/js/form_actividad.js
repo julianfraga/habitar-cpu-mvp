@@ -8,9 +8,7 @@
     altInput: true,
     altFormat: "d/m/Y H:i",
     minDate: fechaMinima,
-    locale: {
-      firstDayOfWeek: 1
-    }
+    locale: flatpickr.l10ns.es
   });
 
   const selectorFechaFin = flatpickr("#fecha_fin", {
@@ -21,9 +19,7 @@
     altInput: true,
     altFormat: "d/m/Y H:i",
     minDate: fechaMinima,
-    locale: {
-      firstDayOfWeek: 1
-    }
+    locale: flatpickr.l10ns.es
   });
 
   const tipoActividad = document.getElementById("tipo-actividad");
@@ -61,6 +57,28 @@
   const duracionInput = document.getElementById("duracion");
   const fechaFinInput = document.getElementById("fecha_fin");
   const finalizacionLabel = document.getElementById("finalizacion-label");
+  let fechaFinAutomatica = false;
+
+  function autocompletarFechaFin() {
+    const fechaInicio = selectorFechaInicio.selectedDates[0];
+    if (!fechaInicio) return;
+
+    const fechaFin = new Date(fechaInicio.getTime() + 60 * 60 * 1000);
+    selectorFechaFin.setDate(fechaFin, false);
+    fechaFinAutomatica = true;
+  }
+
+  selectorFechaInicio.config.onChange.push(() => {
+    if (
+      modoFecha.checked &&
+      (fechaFinAutomatica || !fechaFinInput.value)
+    ) {
+      autocompletarFechaFin();
+    }
+  });
+  selectorFechaFin.config.onChange.push(() => {
+    fechaFinAutomatica = false;
+  });
 
   function actualizarModoFinalizacion() {
     const usaDuracion = modoDuracion.checked;
@@ -72,6 +90,9 @@
     fechaFinInput.required = !usaDuracion;
     finalizacionLabel.setAttribute("for", usaDuracion ? "duracion" : "fecha_fin");
     finalizacionLabel.textContent = usaDuracion ? "Duración" : "Finalización";
+    if (!usaDuracion && (fechaFinAutomatica || !fechaFinInput.value)) {
+      autocompletarFechaFin();
+    }
   }
 
   modoDuracion.addEventListener("change", actualizarModoFinalizacion);
