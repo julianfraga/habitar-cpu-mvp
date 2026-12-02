@@ -38,13 +38,10 @@ def notify(
     *,
     enlace: str | None = None,
     texto_enlace: str | None = None,
-    email_subject: str | None = None,
     motivo_correo: MotivoEmail | None = None,
 ) -> None:
-    """Create an in-app notification and optionally email the user."""
-    recibir_notificacion, enviar_correo = canales_habilitados(
-        user, motivo_correo
-    )
+    """Create an in-app notification without sending email."""
+    recibir_notificacion, _ = canales_habilitados(user, motivo_correo)
     if recibir_notificacion:
         db.add(
             Notification(
@@ -54,33 +51,67 @@ def notify(
                 texto_enlace=texto_enlace,
             )
         )
-    if email_subject and enviar_correo and user.email:
-        if motivo_correo is None:
-            raise ValueError("motivo_correo es obligatorio al enviar un email.")
-        send_email(user.email, email_subject, mensaje, motivo=motivo_correo)
+
+
+def send_notification_email(
+    user: User,
+    mensaje: str | None,
+    *,
+    email_subject: str,
+    motivo_correo: MotivoEmail,
+) -> None:
+    """Send an email independently from the in-app notification."""
+    _, enviar_correo = canales_habilitados(user, motivo_correo)
+    if mensaje is not None and enviar_correo and user.email:
+        send_email(
+            user.email,
+            email_subject,
+            mensaje,
+            motivo=motivo_correo,
+        )
 
 
 def notify_many_best_effort(
     db: Session,
-    notifications: Callable[[], Iterable[tuple[User, str]]],
+    notifications: Callable[
+        [], Iterable[tuple[User, str, str | None]]
+    ],
     *,
     email_subject: str,
     motivo_correo: MotivoEmail,
     context: str,
 ) -> None:
+    emails_pendientes: list[tuple[User, str]] = []
     try:
-        for user, message in notifications():
+        for user, mensaje_notificacion, mensaje_email in notifications():
             notify(
                 db,
                 user,
-                message,
+                mensaje_notificacion,
+                motivo_correo=motivo_correo,
+            )
+            if mensaje_email is not None:
+                emails_pendientes.append((user, mensaje_email))
+        db.commit()
+    except Exception:
+        logger.exception("Could not save notifications: %s", context)
+        db.rollback()
+        return
+
+    for user, mensaje_email in emails_pendientes:
+        try:
+            send_notification_email(
+                user,
+                mensaje_email,
                 email_subject=email_subject,
                 motivo_correo=motivo_correo,
             )
-        db.commit()
-    except Exception:
-        logger.exception("Could not save or send notifications: %s", context)
-        db.rollback()
+        except Exception:
+            logger.exception(
+                "Could not send notification email: %s user=%s",
+                context,
+                user.id,
+            )
 
 
 def list_for_user(db: Session, user_id: int, *, limit: int = 100) -> list[Notification]:

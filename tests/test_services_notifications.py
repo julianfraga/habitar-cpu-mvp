@@ -14,7 +14,7 @@ def test_notify_creates_unread_in_app_notification(db_session, user_factory):
     assert notification.leido is False
 
 
-def test_notify_sends_email_only_when_subject_is_provided(
+def test_notify_many_sends_separate_notification_and_email_messages(
     db_session, user_factory, monkeypatch
 ):
     user = user_factory(email="ana@example.com")
@@ -27,23 +27,45 @@ def test_notify_sends_email_only_when_subject_is_provided(
         ),
     )
 
-    notifications.notify(
+    notifications.notify_many_best_effort(
         db_session,
-        user,
-        "Recordatorio",
+        lambda: [(user, "Aviso corto", "Correo con más detalle")],
         email_subject="Actividad próxima",
         motivo_correo=MotivoEmail.RECORDATORIO_ACTIVIDAD,
+        context="prueba de mensajes separados",
     )
-    db_session.commit()
 
     assert sent == [
         (
             "ana@example.com",
             "Actividad próxima",
-            "Recordatorio",
+            "Correo con más detalle",
             MotivoEmail.RECORDATORIO_ACTIVIDAD,
         )
     ]
+    notification = db_session.query(Notification).one()
+    assert notification.mensaje == "Aviso corto"
+
+
+def test_notify_many_keeps_notification_when_email_fails(
+    db_session, user_factory, monkeypatch
+):
+    user = user_factory(email="ana@example.com")
+
+    def fail_email(*_args, **_kwargs):
+        raise RuntimeError("email unavailable")
+
+    monkeypatch.setattr(notifications, "send_email", fail_email)
+    notifications.notify_many_best_effort(
+        db_session,
+        lambda: [(user, "Aviso corto", "Correo largo")],
+        email_subject="Actividad próxima",
+        motivo_correo=MotivoEmail.RECORDATORIO_ACTIVIDAD,
+        context="prueba de fallo de correo",
+    )
+
+    notification = db_session.query(Notification).one()
+    assert notification.mensaje == "Aviso corto"
 
 
 def test_notify_respects_confirmation_notification_and_email_preferences(
@@ -60,21 +82,24 @@ def test_notify_respects_confirmation_notification_and_email_preferences(
         lambda to, subject, body, *, motivo: sent.append((to, subject, body, motivo)),
     )
 
-    for user in (email_only, app_only):
-        notifications.notify(
-            db_session,
-            user,
-            "Inscripción confirmada",
-            email_subject="Confirmación de inscripción",
-            motivo_correo=MotivoEmail.CONFIRMACION_INSCRIPCION,
-        )
-    db_session.commit()
+    notifications.notify_many_best_effort(
+        db_session,
+        lambda: [
+            (email_only, "Aviso corto", "Correo largo"),
+            (app_only, "Aviso corto", "Correo largo"),
+        ],
+        email_subject="Confirmación de inscripción",
+        motivo_correo=MotivoEmail.CONFIRMACION_INSCRIPCION,
+        context="prueba de preferencias",
+    )
 
     assert [
         notification.user_id
         for notification in db_session.query(Notification).all()
     ] == [app_only.id]
     assert [correo[0] for correo in sent] == ["solo-email@example.com"]
+    assert db_session.query(Notification).one().mensaje == "Aviso corto"
+    assert sent[0][2] == "Correo largo"
 
 
 def test_unread_count_excludes_read_notifications(db_session, user_factory):

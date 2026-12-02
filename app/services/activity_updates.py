@@ -117,21 +117,21 @@ def actualizar_actividad(
             if detalles_cambio
             else ""
         )
+
+        def generar_notificaciones_cancelacion():
+            for inscripcion_anterior in inscriptos_anteriores:
+                mensaje = (
+                    f"La actividad '{actividad.titulo}' fue cancelada y republicada "
+                    f"para el {to_local_datetime(nueva_actividad.fecha_inicio):%d/%m/%Y %H:%M}."
+                    f"{detalle_campos} "
+                    f"Si querés participar, inscribite en la nueva actividad "
+                    f"(#{nueva_actividad.id}); tu baja no tuvo penalización."
+                )
+                yield inscripcion_anterior.user, mensaje, mensaje
+
         notifications.notify_many_best_effort(
             db,
-            lambda: (
-                (
-                    enr.user,
-                    (
-                        f"La actividad '{actividad.titulo}' fue cancelada y republicada "
-                        f"para el {to_local_datetime(nueva_actividad.fecha_inicio):%d/%m/%Y %H:%M}."
-                        f"{detalle_campos} "
-                        f"Si querés participar, inscribite en la nueva actividad "
-                        f"(#{nueva_actividad.id}); tu baja no tuvo penalización."
-                    ),
-                )
-                for enr in inscriptos_anteriores
-            ),
+            generar_notificaciones_cancelacion,
             email_subject="Actividad cancelada y republicada",
             motivo_correo=notifications.MotivoEmail.ACTIVIDAD_CANCELADA_REPUBLICADA,
             context=f"cancelación y republicación de actividad {actividad.id}",
@@ -195,7 +195,7 @@ def actualizar_actividad(
         notifications.notify_many_best_effort(
             db,
             lambda: (
-                (enr.user, mensaje)
+                (enr.user, mensaje, mensaje)
                 for enr in inscripcion.inscriptos(db, actividad.id)
             ),
             email_subject="Cambios en una actividad inscripta",

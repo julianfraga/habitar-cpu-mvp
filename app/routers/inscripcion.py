@@ -41,14 +41,21 @@ def inscribir(
     actividad.fecha_inicio
     - timedelta(hours=settings.MARGEN_BAJA_HORAS)
     )
+    lugar =  f'en {actividad.lugar }' if actividad.lugar.lower() != 'virtual' else 'de forma virtual'
+    mensaje_corto = f"Inscripción confirmada: '{actividad.titulo}' el {actividad.fecha_inicio.strftime('%d/%m/%Y %H:%M')} {lugar}\n"
+    mensaje_largo = (
+        f"Inscripción confirmada: '{actividad.titulo}' el {actividad.fecha_inicio.strftime('%d/%m/%Y %H:%M')} {lugar}\n"
+        f"Podés darte de baja sin penalización con al menos {settings.MARGEN_BAJA_HORAS} horas de anticipación (hasta {fecha_limite_baja:%H:%M} hs del día {fecha_limite_baja:%d/%m}). "
+        f"Con menos de {settings.MARGEN_BAJA_HORAS} horas se suma 1 crédito requerido para completar la cursada."
+        )
+
     services.notifications.notify_many_best_effort(
         db,
         lambda: [
             (
                 user,
-                f"Inscripción confirmada: '{actividad.titulo}' el {actividad.fecha_inicio.strftime('%d/%m/%Y %H:%M')} en {actividad.lugar or 'el campus'}.\n"
-                f"Podés darte de baja sin penalización con al menos {settings.MARGEN_BAJA_HORAS} horas de anticipación (hasta {fecha_limite_baja:%H:%M} hs del día {fecha_limite_baja:%d/%m}). "
-                f"Con menos de {settings.MARGEN_BAJA_HORAS} horas se suma 1 crédito requerido para completar la cursada."
+                mensaje_corto,
+                mensaje_largo,
             )
         ],
         email_subject="Confirmación de inscripción",

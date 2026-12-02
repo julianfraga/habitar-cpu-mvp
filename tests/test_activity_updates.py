@@ -47,7 +47,8 @@ def test_actualizar_actividad_notifica_campos_modificados_a_inscriptos(
 
     def capturar_avisos(db, destinatarios, **opciones):
         avisos.extend(
-            (usuario.email, mensaje) for usuario, mensaje in destinatarios()
+            (usuario.email, mensaje_app, mensaje_email)
+            for usuario, mensaje_app, mensaje_email in destinatarios()
         )
         avisos.append(opciones)
 
@@ -60,17 +61,18 @@ def test_actualizar_actividad_notifica_campos_modificados_a_inscriptos(
     )
 
     assert len(avisos) == 2
-    correo, mensaje = avisos[0]
+    correo, mensaje_app, mensaje_email = avisos[0]
     opciones = avisos[1]
     assert correo == "estudiante@example.com"
+    assert mensaje_app == mensaje_email
     assert opciones["email_subject"] == "Cambios en una actividad inscripta"
     assert opciones["motivo_correo"] == MotivoEmail.ACTIVIDAD_ACTUALIZADA
-    assert "Horario de inicio:" in mensaje
-    assert "Horario de finalización:" in mensaje
-    assert "Duración: 02:00 → 03:00" in mensaje
-    assert "Lugar: Campus Miguelete → Virtual" in mensaje
-    assert "Créditos otorgados: 2 → 3.5" in mensaje
-    assert "Modalidad: Presencial → Virtual" in mensaje
+    assert "Horario de inicio:" in mensaje_app
+    assert "Horario de finalización:" in mensaje_app
+    assert "Duración: 02:00 → 03:00" in mensaje_app
+    assert "Lugar: Campus Miguelete → Virtual" in mensaje_app
+    assert "Créditos otorgados: 2 → 3.5" in mensaje_app
+    assert "Modalidad: Presencial → Virtual" in mensaje_app
 
 
 def test_actualizar_actividad_no_notifica_cambios_no_relevantes(
