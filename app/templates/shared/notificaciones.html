@@ -23,8 +23,13 @@
     <p class="p-6 text-muted type-body-small">No tenés notificaciones.</p>
   {% endif %}
   {% for n in items %}
-    <article class="p-4">
-      <p class="type-body-small">{{ n.mensaje }}</p>
+    <article class="p-4 {% if n.id in avisos_nuevos %}surface-brand-subtle{% endif %}">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <p class="type-body-small">{{ n.mensaje }}</p>
+        {% if n.id in avisos_nuevos %}
+          <span class="shrink-0 radius-pill surface-brand-soft text-link-strong px-2 py-0.5 type-caption weight-medium">Nueva</span>
+        {% endif %}
+      </div>
       <p class="type-caption text-subtle mt-1">{{ n.created_at|fmt_dt }}</p>
     </article>
   {% endfor %}

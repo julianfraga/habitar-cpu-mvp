@@ -13,10 +13,11 @@ from app.models import (
     INSCRIPCION_ALTA,
     INSCRIPCION_BAJA,
     Inscripcion,
+    Notification,
     SuscripcionCupo,
 )
 from app.security import hash_password
-from app.services import mailing
+from app.services import mailing, notifications
 from app.routers.inscripcion import inscribir as inscribir_endpoint
 from app.services.inscripcion import (
     revocar_penalizaciones_reprogramacion,
@@ -502,6 +503,44 @@ def test_inscription_confirmation_formats_cancellation_cutoff_in_local_time(
         "1 crédito requerido para completar la cursada"
         in notice
     )
+
+
+def test_student_enrollment_notification_is_highlighted_as_new(
+    student_flow_client, actividad_factory, monkeypatch
+):
+    client, db_session, user, carrera = student_flow_client
+    hours_before_start = _hours_before_start_for_open_unpenalized_activity()
+    if hours_before_start == 0:
+        pytest.skip("No hay intervalo futuro con los umbrales configurados en 0.")
+
+    monkeypatch.setattr(notifications, "send_email", lambda *_args, **_kwargs: True)
+    activity = actividad_factory(
+        estado=ESTADO_PUBLICADA,
+        fecha_inicio=datetime.now(timezone.utc)
+        + timedelta(hours=hours_before_start),
+        carreras=[carrera],
+    )
+    db_session.commit()
+
+    enrollment = client.post(f"/actividades/{activity.id}/inscribir")
+    assert enrollment.status_code == 303
+    assert urlsplit(enrollment.headers["location"]).path == "/actividades"
+
+    notification = (
+        db_session.query(Notification)
+        .filter_by(user_id=user.id)
+        .one()
+    )
+    assert not notification.leido
+
+    response = client.get("/notificaciones")
+    assert response.status_code == 200
+    assert activity.titulo in response.text
+    assert response.text.count(">Nueva</span>") == 1
+    assert response.text.count("surface-brand-subtle") == 1
+
+    db_session.refresh(notification)
+    assert notification.leido
 
 
 def test_activity_sort_links_preserve_filters_and_toggle_direction(

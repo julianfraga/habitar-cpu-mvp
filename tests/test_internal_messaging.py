@@ -102,6 +102,49 @@ def test_coordinator_can_send_broadcast_and_students_read_independently(
         app.dependency_overrides.pop(get_db, None)
 
 
+def test_coordinator_notifications_highlight_new_items(db_session, user_factory):
+    coordinator = user_factory(
+        rol="coordinacion",
+        email="coord-notifications@example.com",
+    )
+    coordinator.pw_hash = hash_password("password123")
+    aviso_nuevo = Notification(user_id=coordinator.id, mensaje="Aviso nuevo")
+    aviso_leido = Notification(
+        user_id=coordinator.id,
+        mensaje="Aviso anterior",
+        leido=True,
+    )
+    db_session.add_all([aviso_nuevo, aviso_leido])
+    db_session.commit()
+
+    client = _client(db_session)
+    try:
+        assert client.post(
+            "/login",
+            data={"email": coordinator.email, "password": "password123"},
+        ).status_code == 303
+        mensajes_response = client.get(
+            "/notificaciones",
+            params={"tab": "mensajes"},
+        )
+        assert mensajes_response.status_code == 200
+        db_session.refresh(aviso_nuevo)
+        assert not aviso_nuevo.leido
+
+        response = client.get("/notificaciones")
+
+        assert response.status_code == 200
+        assert "Aviso nuevo" in response.text
+        assert "Aviso anterior" in response.text
+        assert response.text.count(">Nueva</span>") == 1
+        assert response.text.count("surface-brand-subtle") == 1
+        db_session.refresh(aviso_nuevo)
+        assert aviso_nuevo.leido
+    finally:
+        client.close()
+        app.dependency_overrides.pop(get_db, None)
+
+
 def test_admin_recipient_picker_delivers_to_selected_users_careers_and_activities(
     db_session, user_factory, carrera_factory, actividad_factory
 ):

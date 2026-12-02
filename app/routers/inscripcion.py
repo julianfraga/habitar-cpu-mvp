@@ -46,8 +46,8 @@ def inscribir(
         lambda: [
             (
                 user,
-                f"Inscripción confirmada: '{actividad.titulo}' el {actividad.fecha_inicio.strftime('%d/%m/%Y %H:%M')} en {actividad.lugar or 'el campus'}."
-                f"Podés darte de baja sin penalización con al menos {settings.MARGEN_BAJA_HORAS} horas de anticipación (hasta {fecha_limite_baja:%H:%M} hs del día {fecha_limite_baja:%d/%m})."
+                f"Inscripción confirmada: '{actividad.titulo}' el {actividad.fecha_inicio.strftime('%d/%m/%Y %H:%M')} en {actividad.lugar or 'el campus'}.\n"
+                f"Podés darte de baja sin penalización con al menos {settings.MARGEN_BAJA_HORAS} horas de anticipación (hasta {fecha_limite_baja:%H:%M} hs del día {fecha_limite_baja:%d/%m}). "
                 f"Con menos de {settings.MARGEN_BAJA_HORAS} horas se suma 1 crédito requerido para completar la cursada."
             )
         ],

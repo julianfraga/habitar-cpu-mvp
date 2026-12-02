@@ -33,6 +33,7 @@ def notificaciones_page(
         if tab not in {"notificaciones", "mensajes"}:
             raise HTTPException(status_code=422, detail="Pestaña inválida.")
     avisos = services.notifications.list_for_user(db, user.id)
+    avisos_nuevos = {aviso.id for aviso in avisos if not aviso.leido}
     notificaciones_no_leidas = services.notifications.unread_notifications_count(
         db, user.id
     )
@@ -63,7 +64,8 @@ def notificaciones_page(
         }
     mensajes_no_leidos = mensajes.unread_count(db, user)
 
-    services.notifications.mark_notifications_read(db, user.id)
+    if not es_coordinacion or tab == "notificaciones":
+        services.notifications.mark_notifications_read(db, user.id)
 
     if es_coordinacion:
         template = "admin/notificaciones.html"
@@ -76,6 +78,7 @@ def notificaciones_page(
         user=user,
         db=db,
         items=avisos,
+        avisos_nuevos=avisos_nuevos,
         mensajes=mensajes_usuario,
         lecturas=lecturas,
         notificaciones_no_leidas=notificaciones_no_leidas,

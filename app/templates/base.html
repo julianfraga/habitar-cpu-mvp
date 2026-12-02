@@ -42,9 +42,9 @@
 
   {% macro primary_links(user, mobile=false) -%}
     {% if user.rol == 'estudiante' %}
-      {{ nav_item('home', 'Inicio') }}
+      {{ nav_item('home', 'Inicio','', 'home' if mobile else '')  }}
       {{ nav_item('list_actividades', 'Actividades', '', 'calendar-check' if mobile else '') }}
-      {{ nav_item('checkin_page', 'Registrar asistencia') }}
+      {{ nav_item('checkin_page', 'Registrar asistencia','', 'user-check' if mobile else '') }}
       {{ nav_item('faq_list', 'Ayuda', '', 'circle-help' if mobile else '') }}
     {% elif user.rol == 'coordinacion' %}
       {{ nav_item('panel', 'Actividades', '', 'calendar-check' if mobile else '') }}
@@ -104,7 +104,7 @@
         <div class="mb-5 flex items-center justify-between">
           <h2 id="mobile-navigation-title" class="type-subheading weight-semibold">Menú</h2>
           <button type="button" id="nav-close" class="nav-link" aria-label="Cerrar menú">
-            <span aria-hidden="true">×</span> Cerrar
+            <span aria-hidden="true">X</span>
           </button>
         </div>
 
