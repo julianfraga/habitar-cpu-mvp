@@ -9,8 +9,19 @@
     <input name="pregunta" required placeholder="Pregunta" autocomplete="off"
       class="w-full border-width radius-control px-3 py-2">
     <textarea name="respuesta" required rows="2" placeholder="Respuesta" class="w-full border-width radius-control px-3 py-2"></textarea>
-    <input name="tags" placeholder="Etiquetas separadas por comas" autocomplete="off"
-      class="w-full border-width radius-control px-3 py-2">
+    <div data-faq-tags class="space-y-2">
+      <input type="text" data-faq-tag-input placeholder="Escribí una etiqueta y presioná Enter"
+        autocomplete="off" aria-label="Agregar etiqueta"
+        class="w-full border-width radius-control px-3 py-2">
+      <input type="hidden" name="tags" value="" data-faq-tags-value>
+      <div class="activity-instructors-container mt-2 min-height-control-large p-2 border-width radius-control surface-gray border-neutral">
+        <span data-faq-tags-empty class="type-caption text-neutral-subtle">
+          No hay etiquetas agregadas
+        </span>
+        <div data-faq-tag-list role="list" aria-label="Etiquetas"
+          class="flex flex-wrap gap-2"></div>
+      </div>
+    </div>
     <div class="relative">
       <input id="faq-admin-category-search" name="categoria" required maxlength="100"
         placeholder="Buscá o escribí una categoría" autocomplete="off"
@@ -77,8 +88,20 @@
         class="w-full border-width radius-control px-3 py-2" aria-label="Pregunta">
       <textarea name="respuesta" required rows="3" class="w-full border-width radius-control px-3 py-2"
         aria-label="Respuesta">{{ f.respuesta }}</textarea>
-      <input name="tags" value="{{ f.tags }}" placeholder="Etiquetas separadas por comas" autocomplete="off"
-        class="w-full border-width radius-control px-3 py-2" aria-label="Etiquetas">
+      <div data-faq-tags class="space-y-2">
+        <input type="text" data-faq-tag-input
+          placeholder="Escribí una etiqueta y presioná Enter"
+          autocomplete="off" aria-label="Agregar etiqueta"
+          class="w-full border-width radius-control px-3 py-2">
+        <input type="hidden" name="tags" value="{{ f.tags }}" data-faq-tags-value>
+        <div class="activity-instructors-container mt-2 min-height-control-large p-2 border-width radius-control surface-gray border-neutral">
+          <span data-faq-tags-empty class="type-caption text-neutral-subtle">
+            No hay etiquetas agregadas
+          </span>
+          <div data-faq-tag-list role="list" aria-label="Etiquetas"
+            class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
       <select name="categoria_id" class="w-full border-width radius-control px-3 py-2 surface-card" aria-label="Categoría">
         <option value="" {% if not f.categoria_id %}selected{% endif %}>Sin categoría</option>
         {% for categoria in categories %}
@@ -92,9 +115,6 @@
         </div>
       </div>
     </form>
-    {% if f.tags_list %}
-    <p class="type-caption text-muted mt-2">Etiquetas: {{ f.tags_list|join(", ") }}</p>
-    {% endif %}
     <form id="faq-delete-{{ f.id }}" method="post" action="{{ url_for('faq_delete', faq_id=f.id).path }}"
       data-confirm="¿Eliminar esta pregunta?"></form>
   </div>
@@ -105,5 +125,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', path='/js/faq.js').path }}" defer></script>
+<script src="{{ url_for('static', path='/js/faq.js').path }}?v=2" defer></script>
 {% endblock %}

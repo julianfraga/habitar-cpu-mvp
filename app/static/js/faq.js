@@ -16,6 +16,96 @@
   const normalize = (value) =>
     value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
 
+  document.querySelectorAll("[data-faq-tags]").forEach((editor) => {
+    const list = editor.querySelector("[data-faq-tag-list]");
+    const emptyMessage = editor.querySelector("[data-faq-tags-empty]");
+    const input = editor.querySelector("[data-faq-tag-input]");
+    const value = editor.querySelector("[data-faq-tags-value]");
+    const form = editor.closest("form");
+    if (
+      !list
+      || !(input instanceof HTMLInputElement)
+      || !(value instanceof HTMLInputElement)
+      || !form
+    ) {
+      return;
+    }
+
+    let tags = [];
+    const syncValue = () => {
+      value.value = tags.join(", ");
+      list.replaceChildren();
+      emptyMessage?.classList.toggle("hidden", tags.length > 0);
+      tags.forEach((tag, index) => {
+        const pill = document.createElement("span");
+        pill.setAttribute("role", "listitem");
+        pill.className =
+          "inline-flex items-center gap-1.5 bg-blue-100 text-blue-800 text-xs font-semibold px-3 py-1.5 rounded-full";
+
+        const label = document.createElement("span");
+        label.textContent = tag;
+        pill.appendChild(label);
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.dataset.faqTagRemove = String(index);
+        remove.setAttribute("aria-label", `Quitar etiqueta ${tag}`);
+        remove.className = "text-blue-800 weight-bold";
+        remove.textContent = "×";
+        pill.appendChild(remove);
+        list.appendChild(pill);
+      });
+    };
+    const addTags = (text) => {
+      text.split(",").map((tag) => tag.trim()).filter(Boolean).forEach((tag) => {
+        if (!tags.some((current) => normalize(current) === normalize(tag))) {
+          tags.push(tag);
+        }
+      });
+      syncValue();
+    };
+    const initialTags = value.value;
+    value.value = "";
+    addTags(initialTags);
+
+    form.addEventListener("keydown", (event) => {
+      if (event.target !== input) return;
+      if (event.key === "Enter" || event.key === ",") {
+        event.preventDefault();
+        event.stopPropagation();
+        addTags(input.value);
+        input.value = "";
+      }
+    }, true);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Backspace" && !input.value && tags.length) {
+        tags.pop();
+        syncValue();
+      }
+    });
+    input.addEventListener("paste", (event) => {
+      const pasted = event.clipboardData?.getData("text") || "";
+      if (pasted.includes(",")) {
+        event.preventDefault();
+        addTags(`${input.value},${pasted}`);
+        input.value = "";
+      }
+    });
+    list.addEventListener("click", (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const remove = target.closest("[data-faq-tag-remove]");
+      if (!(remove instanceof HTMLButtonElement)) return;
+      tags.splice(Number(remove.dataset.faqTagRemove), 1);
+      syncValue();
+      input.focus();
+    });
+    form.addEventListener("submit", () => {
+      addTags(input.value);
+      input.value = "";
+    });
+  });
+
   document.querySelectorAll(".faq-category-edit-open").forEach((button) => {
     const row = button.closest("li");
     const name = row?.querySelector(".faq-category-name");

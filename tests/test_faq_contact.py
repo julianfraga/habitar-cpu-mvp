@@ -127,7 +127,14 @@ def test_coordinator_can_update_faq_tags(db_session, user_factory):
         assert _login(client, coordinator).status_code == 303
         page = client.get("/admin/faq")
         assert page.status_code == 200
-        assert "Etiquetas separadas por comas" in page.text
+        assert page.text.count("data-faq-tag-list") == 2
+        assert "Escribí una etiqueta y presioná Enter" in page.text
+        assert 'name="tags"' in page.text
+        assert (
+            page.text.index("data-faq-tag-input")
+            < page.text.index("data-faq-tag-list")
+        )
+        assert "/js/faq.js?v=2" in page.text
         assert 'id="faq-admin-category-dropdown"' in page.text
         assert 'role="combobox"' in page.text
         assert "faq-admin-category-option" in page.text
