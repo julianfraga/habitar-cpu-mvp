@@ -38,7 +38,7 @@ app/
   services/        identity, actividades, enrollment, asistencia, credits, analytics
   routers/         auth, discovery, enrollment, asistencia, admin_actividades, admin_enroll, analytics, faq
   templates/       base + per-area Jinja
-  static/          app.js
+  static/js/       app.js, page-specific scripts
 ```
 
 ## Roles

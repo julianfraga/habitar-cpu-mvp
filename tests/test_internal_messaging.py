@@ -130,7 +130,8 @@ def test_admin_recipient_picker_delivers_to_selected_users_careers_and_activitie
             data={"email": coordinator.email, "password": "password123"},
         ).status_code == 303
         page = client.get("/admin/mensajes")
-        assert "window.DATOS_DISPONIBLES" in page.text
+        assert '<script id="datos-disponibles" type="application/json">' in page.text
+        assert "/static/js/notificaciones.js" in page.text
         assert "carrera_" in page.text
         assert "Taller" in page.text
         empty_submit = client.post(

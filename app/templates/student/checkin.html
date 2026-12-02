@@ -22,22 +22,5 @@
 {% endblock %}
 {% block scripts %}
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script>
-  const statusEl = document.getElementById('scan-status');
-  let scanner = null;
-  document.getElementById('start').addEventListener('click', () => {
-    if (!window.Html5Qrcode) { statusEl.textContent = 'No se pudo cargar el escáner. Usá el código manual.'; return; }
-    scanner = new Html5Qrcode('reader');
-    scanner.start(
-      { facingMode: 'environment' },
-      { fps: 10, qrbox: 220 },
-      (text) => {
-        statusEl.textContent = 'Código leído: ' + text;
-        document.getElementById('codigo').value = text.trim();
-        scanner.stop().then(() => document.querySelector('form').submit());
-      },
-      () => {}
-    ).catch(() => { statusEl.textContent = 'No se pudo abrir la cámara. Usá el código manual.'; });
-  });
-</script>
+<script src="{{ url_for('static', path='/js/checkin.js').path }}"></script>
 {% endblock %}

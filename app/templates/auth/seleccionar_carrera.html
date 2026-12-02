@@ -36,46 +36,5 @@
 </div>
 {% endblock %}
 {% block scripts %}
-<script>
-  const passwordInput = document.getElementById("password");
-  const passwordConfirmInput = document.getElementById("password_confirm");
-  const passwordToggle = document.getElementById("password-toggle");
-  const carreraSelect = document.getElementById("carrera_id");
-  const submitButton = document.getElementById("onboarding-submit");
-  const validationMessage = document.getElementById("password-validation");
-
-  function updateOnboardingState() {
-    const valid = passwordInput.value.length >= 8
-      && passwordInput.value === passwordConfirmInput.value;
-    carreraSelect.disabled = !valid;
-    submitButton.disabled = !valid;
-
-    for (const element of [carreraSelect, submitButton]) {
-      element.classList.toggle("surface-gray-muted", !valid);
-      element.classList.toggle("text-neutral-subtle", !valid);
-      element.classList.toggle("cursor-disabled", !valid);
-      element.classList.toggle("surface-card", valid);
-      element.classList.toggle("text-neutral-heading", valid);
-    }
-
-    validationMessage.textContent = valid
-      ? "Contraseña válida. Ahora selecciona tu carrera."
-      : "Usa al menos 8 caracteres y confirma la misma contraseña.";
-  }
-
-  passwordInput.addEventListener("input", updateOnboardingState);
-  passwordConfirmInput.addEventListener("input", updateOnboardingState);
-
-  passwordToggle.addEventListener("click", () => {
-    const visible = passwordInput.type === "password";
-    for (const input of [passwordInput, passwordConfirmInput]) {
-      input.type = visible ? "text" : "password";
-    }
-    passwordToggle.textContent = visible ? "Ocultar" : "Mostrar";
-    passwordToggle.setAttribute(
-      "aria-label",
-      `${visible ? "Ocultar" : "Mostrar"} contraseñas`
-    );
-  });
-</script>
+<script src="{{ url_for('static', path='/js/seleccionar_carrera.js').path }}"></script>
 {% endblock %}

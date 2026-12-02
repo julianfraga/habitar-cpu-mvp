@@ -70,13 +70,6 @@
   {% endif %}
 </div>
 {% endblock %}
-
 {% block scripts %}
-<script>
-  const botonEliminacion = document.getElementById('mostrar-eliminacion');
-  const panelEliminacion = document.getElementById('eliminacion-panel');
-  if (botonEliminacion && panelEliminacion) {
-    botonEliminacion.addEventListener('click', () => panelEliminacion.classList.toggle('hidden'));
-  }
-</script>
+<script src="{{ url_for('static', path='/js/form_carrera.js').path }}"></script>
 {% endblock %}

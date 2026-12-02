@@ -54,7 +54,7 @@
       );
     });
   });
-  document.addEventListener("DOMContentLoaded", () => {
+  function initializeMessagingControls() {
   const checkboxTodos = document.getElementById("enviar_a_todos");
   const seccionDestinatarios = document.getElementById("seccion-destinatarios");
   const inputBuscador = document.getElementById("buscador-destinatarios");
@@ -87,7 +87,10 @@
   });
 
   // Combinar todos los datos disponibles en una sola lista enriquecida
-  const { estudiantes, carreras, actividades } = window.DATOS_DISPONIBLES || { estudiantes: [], carreras: [], actividades: [] };
+  const datosDisponibles = document.getElementById("datos-disponibles");
+  const { estudiantes, carreras, actividades } = datosDisponibles
+    ? JSON.parse(datosDisponibles.textContent)
+    : { estudiantes: [], carreras: [], actividades: [] };
   const todosLosElementos = [...estudiantes, ...carreras, ...actividades];
 
   // Filtrar al escribir en el buscador
@@ -196,5 +199,11 @@
       dropdownResultados.classList.add("hidden");
     }
   });
-});
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initializeMessagingControls);
+  } else {
+    initializeMessagingControls();
+  }
 })();

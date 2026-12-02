@@ -58,7 +58,7 @@
           Editar
         </button>
         <form method="post" action="{{ url_for('faq_categoria_delete', categoria_id=categoria.id).path }}"
-          onsubmit="return confirm('¿Eliminar esta categoría? Las preguntas se conservarán sin categoría.')">
+          data-confirm="¿Eliminar esta categoría? Las preguntas se conservarán sin categoría.">
           <button class="text-danger type-body-small hover-text-underline">Eliminar</button>
         </form>
       </div>
@@ -96,7 +96,7 @@
     <p class="type-caption text-muted mt-2">Etiquetas: {{ f.tags_list|join(", ") }}</p>
     {% endif %}
     <form id="faq-delete-{{ f.id }}" method="post" action="{{ url_for('faq_delete', faq_id=f.id).path }}"
-      onsubmit="return confirm('¿Eliminar esta pregunta?')"></form>
+      data-confirm="¿Eliminar esta pregunta?"></form>
   </div>
   {% else %}
   <p class="text-muted">No hay preguntas cargadas.</p>
@@ -105,5 +105,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', path='/faq.js').path }}" defer></script>
+<script src="{{ url_for('static', path='/js/faq.js').path }}" defer></script>
 {% endblock %}

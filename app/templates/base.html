@@ -74,9 +74,11 @@
     Habitar Digital - ECyT UNSAM
   </footer>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="{{ url_for('static', path='/selector_carreras.js') }}?v=2"></script>
-  <script src="{{ url_for('static', path='/actions.js') }}?v=7"></script>
+  <script src="{{ url_for('static', path='/js/iconos.js') }}"></script>
+  <script src="{{ url_for('static', path='/js/selector_carreras.js') }}?v=2"></script>
+  <script src="{{ url_for('static', path='/js/form_confirmaciones.js') }}"></script>
+  <script src="{{ url_for('static', path='/js/actions.js') }}?v=7"></script>
+  <script src="{{ url_for('static', path='/js/actividad_modal.js') }}"></script>
   <div id="page-scripts">{% block scripts %}{% endblock %}</div>
-  <script>if (window.lucide) lucide.createIcons();</script>
 </body>
 </html>

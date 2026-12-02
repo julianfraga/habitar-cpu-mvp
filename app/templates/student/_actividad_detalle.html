@@ -32,7 +32,7 @@
         <span class="text-success weight-medium inline-flex items-center gap-1"><i data-lucide="check" class="w-4 h-4"></i> Estás inscripto/a</span>
         {% if not asistencia_validada and not a.finalizada %}
           <form method="post" action="{{ url_for('baja', actividad_id=a.id).path }}"
-                {% if penalizacion_baja %}onsubmit="return confirm('Si continúas, deberás acreditar 1 punto más por baja tardía. ¿Quieres continuar?')"{% endif %}>
+                {% if penalizacion_baja %}data-confirm="Si continúas, deberás acreditar 1 punto más por baja tardía. ¿Quieres continuar?"{% endif %}>
             <button type="submit" class="border-width border-danger-strong text-danger surface-danger-soft-hover radius-control px-4 py-2 type-body-small">Darme de baja</button>
           </form>
         {% elif a.finalizada %}
