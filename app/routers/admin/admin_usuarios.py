@@ -24,6 +24,9 @@ def _render_usuarios(
     busqueda: str = "",
     errores: list | None = None,
     err: str | None = None,
+    crear_nombre: str = "",
+    crear_apellido: str = "",
+    crear_email: str = "",
 ):
     estudiantes = (
         services.identity.search_students(db, busqueda)
@@ -40,6 +43,9 @@ def _render_usuarios(
         busqueda=busqueda,
         errores=errores or [],
         form_error=err,
+        crear_nombre=crear_nombre,
+        crear_apellido=crear_apellido,
+        crear_email=crear_email,
     )
 
 
@@ -51,6 +57,50 @@ def crear_usuarios(
     db: Session = Depends(get_db),
 ):
     return _render_usuarios(request, user, db, busqueda=q.strip())
+
+
+@router.post("/crear", name="crear_usuario_manual")
+def crear_usuario_manual(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    nombre: str = Form(...),
+    apellido: str = Form(...),
+    email: str = Form(...),
+    user: User = Depends(REQUIERE_ADMIN),
+    db: Session = Depends(get_db),
+):
+    try:
+        usuario, notificacion_mail = services.identity.crear_usuario_manual(
+            db,
+            nombre,
+            apellido,
+            email,
+        )
+    except ValueError as exc:
+        response = _render_usuarios(
+            request,
+            user,
+            db,
+            err=str(exc),
+            crear_nombre=nombre,
+            crear_apellido=apellido,
+            crear_email=email,
+        )
+        response.status_code = 400
+        return response
+
+    background_tasks.add_task(
+        services.mailing.enviar_mails_verificacion,
+        [notificacion_mail],
+        motivo=services.mailing.MotivoEmail.ALTA_INICIAL,
+    )
+    return redirect_to(
+        request,
+        "crear_usuarios",
+        query_params={
+            "msg": f"Usuario {usuario.email} creado. Se enviaron sus credenciales por correo."
+        },
+    )
 
 
 @router.post("/import")

@@ -7,7 +7,8 @@ import hmac
 import secrets
 
 import pandas as pd
-from sqlalchemy import or_
+from sqlalchemy import func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import (
@@ -162,7 +163,7 @@ def get_emails_registrados(db: Session, emails: set[str]) -> set[str]:
 def email_taken(db: Session, email: str) -> bool:
     return (
         db.query(Persona.id)
-        .filter(Persona.email == email.lower().strip())
+        .filter(func.lower(func.trim(Persona.email)) == email.lower().strip())
         .first()
         is not None
     )
@@ -211,6 +212,55 @@ def validar_email(email, existentes, seen_emails_in_file):
 
 def _generar_contrasena_temporal() -> str:
     return f"{secrets.randbelow(1_000_000):06d}"
+
+
+def crear_usuario_manual(
+    db: Session,
+    nombre: str,
+    apellido: str,
+    email: str,
+) -> tuple[User, dict[str, str]]:
+    nombre = nombre.strip()
+    apellido = apellido.strip()
+    email = email.strip().lower()
+
+    if not nombre or not apellido or len(nombre) > 120 or len(apellido) > 120:
+        raise ValueError(
+            "Nombre y apellido son obligatorios y deben tener hasta 120 caracteres."
+        )
+    if (
+        not email
+        or len(email) > 120
+        or email.count("@") != 1
+        or "." not in email.rsplit("@", maxsplit=1)[1]
+    ):
+        raise ValueError("Ingresá un email válido de hasta 120 caracteres.")
+    if email_taken(db, email):
+        raise ValueError("El email ya está registrado.")
+
+    contrasena_temporal = _generar_contrasena_temporal()
+    usuario = User(
+        persona=Persona(email=email, nombre=nombre, apellido=apellido),
+        pw_hash=hash_password(contrasena_temporal),
+        rol=ROL_ESTUDIANTE,
+        estudiante=Estudiante(),
+    )
+    db.add(usuario)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if email_taken(db, email):
+            raise ValueError("El email ya está registrado.") from exc
+        raise
+
+    return usuario, {
+        "email": email,
+        "nombre": nombre,
+        "apellido": apellido,
+        "password_temporal": contrasena_temporal,
+    }
+
 
 def procesar_carga_masiva(
     db: Session,

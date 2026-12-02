@@ -142,22 +142,48 @@
 </dialog>
 
 <section class="surface-card radius-card elevation-card p-6">
-  <h2 class="type-subheading weight-semibold mb-2">Agregar usuarios</h2>
-  <p class="type-body-small text-muted mb-5">Carga masiva de estudiantes desde un archivo CSV o XLSX.</p>
+  <h2 class="type-subheading weight-semibold mb-4">Crear usuarios</h2>
+  <form method="post" action="{{ url_for('crear_usuario_manual').path }}" class="space-y-4 mb-8">
+    <div class="grid sm:grid-cols-3 gap-3">
+      <div>
+        <label for="crear-nombre" class="block type-caption weight-medium text-secondary mb-1">Nombre</label>
+        <input id="crear-nombre" name="nombre" value="{{ crear_nombre }}" maxlength="120" required
+               class="w-full border-width border-field radius-control px-3 py-2 type-body-small focus-no-outline focus:focus-ring-width focus-ring-brand">
+      </div>
+      <div>
+        <label for="crear-apellido" class="block type-caption weight-medium text-secondary mb-1">Apellido</label>
+        <input id="crear-apellido" name="apellido" value="{{ crear_apellido }}" maxlength="120" required
+               class="w-full border-width border-field radius-control px-3 py-2 type-body-small focus-no-outline focus:focus-ring-width focus-ring-brand">
+      </div>
+      <div>
+        <label for="crear-email" class="block type-caption weight-medium text-secondary mb-1">Email</label>
+        <input id="crear-email" name="email" type="email" value="{{ crear_email }}" maxlength="120" required
+               autocomplete="email"
+               class="w-full border-width border-field radius-control px-3 py-2 type-body-small focus-no-outline focus:focus-ring-width focus-ring-brand">
+      </div>
+    </div>
+    <button type="submit" class="surface-brand surface-brand-hover text-on-contrast radius-control px-5 py-2 type-body-small weight-medium">
+      Crear usuario
+    </button>
+  </form>
+
+  <h2 class="type-subheading weight-semibold mb-2"></h2>
 
   <form method="post" action="{{ url_for('generacion_usuarios').path }}" enctype="multipart/form-data" class="space-y-4">
     <div>
-      <label for="archivo-usuarios" class="block type-body-small weight-medium mb-1 text-emphasis">Archivo CSV o XLSX</label>
+      <label for="archivo-usuarios" class="block type-body-small weight-medium mb-1 text-emphasis">Crear múltiples usuarios desde archivo. </label>
       <input id="archivo-usuarios" type="file" name="archivo" accept=".csv,.xlsx" required
              class="w-full border-width border-field radius-control px-3 py-2 type-body-small focus-no-outline focus:focus-ring-width focus-ring-brand">
-      <p class="type-caption text-subtle mt-1">
-        Columnas esperadas: <code>email</code>, <code>carrera</code>, <code>nombre</code>, <code>apellido</code>.
-      </p>
     </div>
     <button type="submit" class="surface-brand surface-brand-hover text-on-contrast radius-control px-5 py-2 type-body-small weight-medium transition-color inline-flex items-center gap-2">
-      <i data-lucide="upload-cloud" class="w-4 h-4"></i> Importar usuarios
+      <i data-lucide="upload-cloud" class="w-4 h-4"></i> Subir archivo
     </button>
-  </form>
+    <div>
+      <p class="type-caption text-subtle mt-1">Formatos aceptados: CSV y XLSX.</p>
+      <p class="type-caption text-subtle mt-1">Columnas esperadas: <code>nombre</code>, <code>apellido</code>, <code>email</code> (orden indistinto).</p> 
+      <p class="type-caption text-subtle mt-1">Se ignorarán filas con errores y se mostrarán al final del proceso. </p>  
+    </div>
+        </form>
 
   {% if errores %}
   <div class="border-top border-soft pt-6 mt-6">
