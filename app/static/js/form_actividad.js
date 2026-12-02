@@ -242,6 +242,12 @@
         estadoDocentes.textContent = "Buscando docentes...";
         temporizadorBusqueda = setTimeout(() => buscarDocentes(consulta), 250);
       });
+
+      campo.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        botonAgregarDocente.click();
+      });
     });
 
     chipsDocentes.addEventListener("click", (event) => {
