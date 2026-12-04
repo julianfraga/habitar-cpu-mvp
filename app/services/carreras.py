@@ -161,28 +161,6 @@ def get_tipos(db: Session) -> list[TipoCarrera]:
 def get_by_id(db: Session, carrera_id: int) -> Carrera | None:
     return db.get(Carrera, carrera_id)
 
-def get_cantidad_inscriptos_agrupados(db: Session) -> dict[str, int]:
-    stmt = (
-        select(
-            Carrera.id,
-            Carrera.nombre,
-            Carrera.tipo,
-            func.count(Estudiante.user_id).label("cantidad"),
-        )
-        .outerjoin(
-            Estudiante,
-            Estudiante.carrera_id == Carrera.id,
-        )
-        .group_by(Carrera.id, Carrera.nombre, Carrera.tipo)
-    )
-
-    rows = db.execute(stmt).all()
-
-    return {
-        f"{row.tipo.nombre} {row.nombre}": row.cantidad
-        for row in rows
-    }
-
 def get_cantidad_inscriptos_por_carrera(db: Session, carrera_id: int) -> int:
     stmt = (
         select(func.count(User.id))

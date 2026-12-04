@@ -98,7 +98,6 @@ def test_student_contact_is_delivered_to_each_coordinator_and_displayed(
             "/notificaciones", params={"tab": "mensajes"}
         )
         assert inbox.status_code == 200
-        print(inbox.text)
         assert "No encontré cómo anotarme." in inbox.text
         recipient_message = next(
             message for message in messages if message.destinatario_id == coordinators[0].id

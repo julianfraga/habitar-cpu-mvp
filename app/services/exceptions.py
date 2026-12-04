@@ -10,8 +10,6 @@ class EstudianteNoEncontradoError(BusinessError):
 class EncuestaNoRequeridaError(BusinessError):
     pass
 
-class EncuestaPendienteError(BusinessError):
-    pass
 class AsistenciaError(BusinessError):
     pass
 

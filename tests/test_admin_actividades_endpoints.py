@@ -376,7 +376,6 @@ def test_finalized_activity_panel_keeps_attendance_access_and_duplicate_action(
 
     assert response.status_code == 200
     row = table_row(response, "Actividad finalizada")
-    print(row)
     assert "Asistencia" in row
     assert "Ver encuestas" in row
     assert f"/admin/analytics/actividad_{actividad.id}" in row

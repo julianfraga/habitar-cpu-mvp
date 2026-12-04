@@ -1,5 +1,10 @@
 # Instructivo: edición, reprogramación e inscripción
 
+Este documento describe reglas de negocio. Para configurar y ejecutar la
+aplicación, consultá la [guía de desarrollo](docs/INSTRUCTIVO_DESARROLLO.md);
+para tareas cotidianas, consultá las guías de [coordinación/Admin](docs/INSTRUCTIVO_ADMIN.md)
+y [estudiantes](docs/INSTRUCTIVO_ESTUDIANTE.md).
+
 Este documento describe las reglas implementadas para editar actividades y
 gestionar inscripciones, bajas, penalizaciones y accesos de asistencia.
 

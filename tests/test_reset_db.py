@@ -7,6 +7,11 @@ from scripts import reset_db
 
 def test_reset_runs_migrations_before_seeding(monkeypatch):
     monkeypatch.setattr(settings, "ENVIRONMENT", "development")
+    monkeypatch.setattr(
+        settings,
+        "DATABASE_URL",
+        "postgresql+psycopg://localhost/habitar_test",
+    )
     monkeypatch.setattr("builtins.input", lambda _prompt: "y")
 
     acciones = []
@@ -47,6 +52,24 @@ def test_reset_runs_migrations_before_seeding(monkeypatch):
 
 def test_reset_does_not_run_in_production(monkeypatch):
     monkeypatch.setattr(settings, "ENVIRONMENT", "prod")
+    engine = MagicMock()
+    monkeypatch.setattr(reset_db, "engine", engine)
+    migration = MagicMock()
+    monkeypatch.setattr(reset_db.command, "upgrade", migration)
+
+    reset_db.reset_database()
+
+    engine.begin.assert_not_called()
+    migration.assert_not_called()
+
+
+def test_reset_does_not_run_against_remote_database_in_dev(monkeypatch):
+    monkeypatch.setattr(settings, "ENVIRONMENT", "dev")
+    monkeypatch.setattr(
+        settings,
+        "DATABASE_URL",
+        "postgresql+psycopg://db-localhost.example.org/habitar",
+    )
     engine = MagicMock()
     monkeypatch.setattr(reset_db, "engine", engine)
     migration = MagicMock()

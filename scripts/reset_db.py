@@ -6,12 +6,26 @@ from alembic.config import Config
 from app.config import settings
 from app.database import SessionLocal, engine
 from app.seed import seed_all
+from sqlalchemy.engine import make_url
 from sqlalchemy import text
 
 
+def _base_datos_es_local() -> bool:
+    url = make_url(settings.DATABASE_URL)
+    return (
+        url.get_backend_name() == "postgresql"
+        and (url.host or "").lower() in {"localhost", "127.0.0.1", "::1"}
+    )
+
+
 def reset_database():
-    if settings.ENVIRONMENT in {"production", "prod"}:
-        print("OPERACIÓN CANCELADA: No podés ejecutar este script en PRODUCCIÓN.")
+    if settings.ENVIRONMENT not in {"dev", "development"}:
+        print("OPERACIÓN CANCELADA: Este script solo se permite en entorno dev.")
+        return
+    if not _base_datos_es_local():
+        print(
+            "OPERACIÓN CANCELADA: Solo se permite borrar una base PostgreSQL local."
+        )
         return
 
     confirmacion = input(

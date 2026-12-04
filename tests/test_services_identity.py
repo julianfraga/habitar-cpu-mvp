@@ -3,7 +3,6 @@ import pytest
 from app.models import Persona, User
 from app.security import hash_password
 from app.services.identity import (
-    SignupError,
     authenticate,
     email_taken,
     regenerar_credenciales_usuario,

@@ -25,10 +25,6 @@ from app.services.mailing import send_email
 from app.services.parsing import to_utc_datetime
 from app.services.exceptions import UsuarioNoEncontradoError
 
-class SignupError(Exception):
-    pass
-
-
 PASSWORD_RESET_TTL = timedelta(minutes=15)
 PASSWORD_RESET_COOLDOWN = timedelta(seconds=60)
 PASSWORD_RESET_MAX_ATTEMPTS = 5

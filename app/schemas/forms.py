@@ -26,11 +26,3 @@ class ActividadForm(BaseModel):
 class RespuestaEncuestaForm(BaseModel):
     rating: int
     respuestas: list[str] = Field(default_factory=list)
-
-
-class SignupForm(BaseModel):
-    email: str
-    password: str
-    nombre: str
-    apellido: str
-    carrera: str = ""

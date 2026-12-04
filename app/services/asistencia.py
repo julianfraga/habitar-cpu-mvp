@@ -6,7 +6,6 @@ import io
 import json
 import secrets
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 import qrcode
 from sqlalchemy import select
@@ -208,12 +207,6 @@ def _generar_adjunto_qr(actividad_id: int, codigo: str) -> tuple:
     qr_buffer = io.BytesIO()
     qr_image = qrcode.make(codigo)
     qr_image.save(qr_buffer, format="PNG")
-    
-    # Debug/Testing 
-    # TODO esto no va en produ
-    qr_dir = Path("./data/qr")
-    qr_dir.mkdir(parents=True, exist_ok=True)
-    qr_image.save(qr_dir / f"asistencia-{actividad_id}.png", format="PNG")
     
     return (
         f"asistencia-{actividad_id}.png",

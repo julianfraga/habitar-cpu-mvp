@@ -1,114 +1,108 @@
-# Plataforma de Gestión del Módulo Habitar (CPU - UNSAM)
+# Habitar Digital
 
-MVP del Trabajo Práctico Final Integrador. **Grupo 10** (Ingeniería de Software, 1C 2026).
+Plataforma web para organizar actividades del Módulo Habitar del Curso de
+Preparación Universitaria (CPU) de la UNSAM. Centraliza publicación de
+actividades, inscripción, asistencia y seguimiento de créditos.
 
-Plataforma web que centraliza la gestión del Módulo Habitar del CPU: reemplaza el proceso
-manual (Google Forms + planillas de papel + revisión de fotos) por inscripción digital,
-acreditación de asistencia por **código QR** y seguimiento de créditos.
-
-## Demo en vivo
+## Demo
 
 > **https://habitar-cpu.onrender.com**
+>
+> En el plan gratuito de Render, el servicio puede hibernar y demorar unos
+> segundos en responder al primer acceso.
 
-Guía completa de acceso y testeo: [`docs/Instrucciones_Demo_y_QC.md`](docs/Instrucciones_Demo_y_QC.md).
-Primer acceso: el plan gratuito hiberna; puede demorar ~30-50 s en reactivarse.
+Las cuentas y actividades de prueba del entorno público dependen de datos
+precargados en su base. El seed del proyecto no genera esas cuentas ni un
+conjunto de actividades demo. Solicitá credenciales vigentes al equipo.
 
-Cuentas de prueba (contraseña `habitar123`): `ana@alumno.unsam.edu.ar` (estudiante),
-`coordinacion@unsam.edu.ar`, `docente@unsam.edu.ar`, `director@unsam.edu.ar`.
-Alta de estudiante nuevo: usar un legajo del padrón demo (`1003`-`1008`, `2001`, `2002`).
+## Guías
 
-## Stack
-- **Backend:** FastAPI + SQLAlchemy 2 + Jinja2 (Python 3.13)
-- **DB:** PostgreSQL (Neon)
-- **Frontend:** Jinja2 + Tailwind (CDN) + Chart.js + html5-qrcode
-- **Jobs:** APScheduler (recordatorios configurables, 48 h por defecto, avisos de cierre de inscripción)
-- **Deploy:** Docker + Render (blueprint en `render.yaml`)
+- [Desarrollo, configuración y operación](docs/INSTRUCTIVO_DESARROLLO.md)
+- [Uso para coordinación/Admin](docs/INSTRUCTIVO_ADMIN.md)
+- [Uso para estudiantes](docs/INSTRUCTIVO_ESTUDIANTE.md)
+- [Reglas de edición, inscripciones y bajas](INSTRUCTIVO.md)
 
-## Funcionalidad (10 épicas, profundidad MVP)
-| Épica | Implementado |
-|---|---|
-| E-01 Autenticación y perfil | Signup con verificación de legajo (SIU mock), login, onboarding inicial (contraseña y carrera), roles, perfil |
-| E-02 Descubrimiento | Listado + filtros (fecha/tipo/créditos/cupo), detalle modal y suscripción a avisos por cupo liberado |
-| E-03 Inscripción | Inscripción 1-click, **control de cupo transaccional**, baja, confirmación mail+in-app y aviso a suscriptores cuando se libera cupo |
-| E-04 Recordatorios | "Mis próximas actividades", recordatorio y mail 48 h antes (configurable), con margen de baja sin penalización, FAQ editable |
-| E-05 Asistencia QR | QR estable por actividad tras el cierre de inscripción; check-in entre 30 min antes y 6 h después del inicio |
-| E-06 Encuesta | Encuesta de satisfacción post-asistencia |
-| E-07 Progreso | Créditos acumulados, barra de progreso, historial |
-| E-08 Gestión de actividades | ABM, vista previa modal, publicar, editar→notifica inscriptos |
-| E-09 Inscriptos y asistencia | Listado, validación, **export CSV/XLSX**, import de padrón |
-| E-10 Analítica | Dashboard (tasa de asistencia, top actividades, encuestas) |
+## Funcionalidad
 
-## Roles y cuentas demo (contraseña `habitar123`)
-| Rol | Email |
-|---|---|
-| Estudiante | `ana@alumno.unsam.edu.ar` |
-| Coordinación (admin) | `coordinacion@unsam.edu.ar` |
-| Docente | `docente@unsam.edu.ar` |
-| Director de carrera | `director@unsam.edu.ar` |
+- **Coordinación:** administra actividades, estudiantes, carreras, preguntas
+  frecuentes y mensajes; registra o revoca asistencia y consulta analíticas.
+- **Estudiantes:** exploran actividades, se inscriben, registran asistencia,
+  responden encuestas y consultan créditos, notificaciones y perfil.
+- **Docentes:** consultan las actividades asignadas, presentan el QR de
+  asistencia y gestionan el cierre de la ventana.
+- La inscripción controla cupos; la asistencia se registra con QR o código de
+  seis dígitos. Los créditos pueden quedar pendientes hasta responder una
+  encuesta obligatoria.
 
-Para registrarte como estudiante nuevo usá un legajo del padrón demo: `1003`-`1008`.
+No hay alta pública de estudiantes ni integración en vivo con SIU Guaraní:
+coordinación crea las cuentas manualmente o mediante archivo CSV/XLSX.
 
-## Correr localmente
-```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env          # completá DATABASE_URL, SECRET_KEY, PUBLIC_BASE_URL y DEMO_PASSWORD
+## Stack y estructura
+
+- Python 3.13, FastAPI, SQLAlchemy 2, Alembic y PostgreSQL.
+- Vistas Jinja2, CSS/JavaScript propios y recursos de frontend servidos por CDN.
+- APScheduler ejecuta recordatorios, tareas de asistencia y resúmenes para
+  coordinación dentro del proceso web.
+
+```text
+app/
+  main.py          aplicación FastAPI y middleware
+  config.py        configuración desde entorno y .env
+  models/          modelos SQLAlchemy
+  routers/         endpoints agrupados por dominio y rol
+  services/        reglas de negocio, notificaciones y correo
+  templates/       vistas Jinja2
+  static/          CSS y JavaScript
+alembic/           migraciones de base de datos
+scripts/           herramientas locales de mantenimiento
+tests/             pruebas
+```
+
+## Inicio rápido en Windows
+
+Requiere Python 3.13 y una instancia PostgreSQL accesible. SQLite no está
+soportado por la configuración actual del engine.
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Editá `.env`: configurá `DATABASE_URL` con una base PostgreSQL de desarrollo,
+`SECRET_KEY`, `DEMO_PASSWORD` y `PUBLIC_BASE_URL=http://127.0.0.1:8000`.
+Usá `ENVIRONMENT=development` para registrar los correos en la consola durante
+el desarrollo.
+
+```powershell
 alembic upgrade head
 python -m app.seed
 uvicorn app.main:app --reload
-# http://localhost:8000
-```
-`alembic upgrade head` crea/actualiza el esquema; `python -m app.seed` carga
-coordinación, carreras y catálogo de motivos de correo de forma idempotente.
-Si una base existente fue creada con `create_all`, verificá qué revisión refleja su
-esquema y registrá esa revisión con `alembic stamp <revision>` antes de ejecutar
-`alembic upgrade head`. No uses `stamp head` si faltan cambios de la última migración:
-`stamp` solo registra la versión, no ejecuta migraciones ni backfills.
-
-## Deploy en Render (blueprint)
-1. Push de este repo a GitHub.
-2. En Render → **New → Blueprint** → conectá el repo (detecta `render.yaml`).
-3. Setear la variable **`DATABASE_URL`** con la connection string de Neon
-   (`SECRET_KEY` se autogenera). Configurar **`PUBLIC_BASE_URL`** con URL pública
-   del servicio para que enlaces de cierre de asistencia enviados por correo funcionen.
-4. Deploy → la app queda en `https://<servicio>.onrender.com`.
-
-> Plan free: el servicio hiberna tras inactividad (~30 s de arranque en frío).
-
-## Arquitectura
-Estilos y patrones de diseño con referencias al código: [`docs/Arquitectura_y_Patrones.md`](docs/Arquitectura_y_Patrones.md).
-
-Capas jerárquicas: `routers/` (páginas Jinja + endpoints) → `services/` (dominio:
-identity, actividades, enrollment, asistencia, credits, analytics) → `models.py` (ORM) → Postgres.
-
-```
-app/
-  main.py        wiring, middleware, lifespan (create_all + seed + scheduler)
-  models.py      modelos ORM
-  security.py    hashing bcrypt, sesiones, guards por rol
-  services/      lógica de dominio
-  routers/       auth, discovery, enrollment, asistencia, admin_*, analytics, faq
-  templates/     Jinja2
 ```
 
-## Decisiones de MVP (divergen del whitepaper, documentadas)
-- **SIU Guaraní** → simulador: tabla `valid_legajos` sembrada (único punto de swap en `services/identity.py`).
-- **Notificaciones internas** → alertas automáticas en `notifications`; coordinación envía mensajes individuales o masivos desde `/admin/mensajes`. Broadcast usa recibos por estudiante en `mensaje_lecturas`.
-- **Bandeja del usuario** → `/notificaciones` separa notificaciones automáticas y mensajes; abrir mensaje registra lectura.
-- **Dash/Plotly** → Chart.js renderizado en el servidor.
-- **Migraciones** → `alembic upgrade head` aplica y registra revisiones antes del seed y del inicio de la app.
-- **Datos de estudiantes** → perfil `Estudiante` 1:1 con `User`; créditos acreditados,
-  requeridos y penalizaciones quedan individuales. `required_credits` suma base y penalización.
+Abrí `http://127.0.0.1:8000`. Los detalles de configuración, pruebas,
+migraciones y despliegue están en la [guía de desarrollo](docs/INSTRUCTIVO_DESARROLLO.md).
 
-## Notas de seguridad para producción
-- Contraseñas con **bcrypt**, sesiones en cookie firmada, acceso por rol.
-- `SECRET_KEY` débil/placeholder se rechaza (clave efímera + aviso); en Render se autogenera.
-- Cookie de sesión `Secure` en producción (`SESSION_HTTPS_ONLY=1` en `render.yaml`) y `SameSite=Lax`.
-- Cupo resuelto con `SELECT ... FOR UPDATE` (sin sobre-inscripción en carreras).
-- Asistencia auditable (`validated_by` + `validated_at`).
-- **Hardening pendiente:** tokens anti-CSRF en los formularios POST (hoy solo `SameSite=Lax`);
-  `INSERT ... ON CONFLICT` en la importación de
-  legajos para no descartar el lote ante una colisión concurrente; compilar Tailwind (hoy CDN)
-  y agregar `integrity`/SRI a los `<script>` de CDN (Chart.js, html5-qrcode).
-- Las fechas nuevas se ingresan y muestran en hora de Argentina y se guardan en UTC.
-  Los registros existentes no se migran; su visualización refleja el instante UTC guardado.
+## Despliegue en Render
+
+El blueprint de [`render.yaml`](render.yaml) usa Docker. Configurá `DATABASE_URL`,
+`DEMO_PASSWORD` y `PUBLIC_BASE_URL` en Render. El blueprint genera `SECRET_KEY`;
+para entregar correos reales también hacen falta las cuatro variables `GMAIL_*`.
+El contenedor ejecuta `alembic upgrade head` y `python -m app.seed` antes de
+iniciar Uvicorn.
+
+El health check `/healthz` confirma que responde la aplicación, pero no verifica
+la conexión con la base. Consultá [la guía de operación](docs/INSTRUCTIVO_DESARROLLO.md)
+antes de desplegar o escalar.
+
+## Límites conocidos de la demo
+
+- La base demo debe precargarse por separado; `app.seed` no genera usuarios de
+  estudiante/docente/director ni actividades de ejemplo.
+- Los correos reales requieren credenciales OAuth de Gmail. En
+  `ENVIRONMENT=development` se registran en la consola, no se envían.
+- Los formularios no tienen tokens anti-CSRF. Los recursos de frontend externos
+  no tienen SRI configurado.
+- La aplicación no tiene scheduler distribuido; operala con una sola instancia
+  web para evitar duplicar tareas periódicas.

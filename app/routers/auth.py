@@ -10,6 +10,7 @@ from app.config import settings
 from app.database import get_db
 from app.models.carrera import Carrera
 from app.models.enums import ROL_ESTUDIANTE
+from app.models.user import User
 from app.security import (
     current_user_required_base,
     hash_password,
@@ -17,7 +18,6 @@ from app.security import (
     logout_user,
 )
 from app import services
-from app.schemas.forms import SignupForm
 from app.services.exceptions import UsuarioNoEncontradoError
 from app.templating import redirect_to, render
 
