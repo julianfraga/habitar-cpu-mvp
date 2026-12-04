@@ -27,7 +27,7 @@
       request.url.path == faq_path or request.url.path.startswith(faq_path ~ '/') or
       request.url.path == careers_path or request.url.path.startswith(careers_path ~ '/')
     ) %}
-    <details class="nav-dropdown" {% if is_current %}open{% endif %}>
+    <details class="nav-dropdown">
       <summary class="nav-link nav-dropdown-summary{% if is_current %} nav-link-current{% endif %}">
         {% if mobile %}<i data-lucide="settings-2" class="w-5 h-5 shrink-0" aria-hidden="true"></i>{% endif %}
         <span class="nav-link-label">Gestión</span>
@@ -151,7 +151,7 @@
   <script src="{{ url_for('static', path='/js/iconos.js') }}"></script>
   <script src="{{ url_for('static', path='/js/selector_carreras.js') }}?v=2"></script>
   <script src="{{ url_for('static', path='/js/form_confirmaciones.js') }}"></script>
-  <script src="{{ url_for('static', path='/js/actions.js') }}?v=8"></script>
+  <script src="{{ url_for('static', path='/js/actions.js') }}?v=9"></script>
   <script src="{{ url_for('static', path='/js/actividad_modal.js') }}"></script>
   <div id="page-scripts">{% block scripts %}{% endblock %}</div>
 </body>

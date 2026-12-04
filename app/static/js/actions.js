@@ -193,6 +193,16 @@
   }
 
   document.addEventListener("click", (event) => {
+    const objetivo = event.target instanceof Element ? event.target : null;
+    if (objetivo) {
+      const enlaceDropdown = objetivo.closest(".nav-dropdown a[href]");
+      document.querySelectorAll(".nav-dropdown[open]").forEach((desplegable) => {
+        if (!desplegable.contains(objetivo) || enlaceDropdown) {
+          desplegable.removeAttribute("open");
+        }
+      });
+    }
+
     const dismiss = event.target instanceof Element
       ? event.target.closest("[data-toast-dismiss]")
       : null;
