@@ -94,12 +94,12 @@ async def _unhandled(request: Request, exc: Exception):
 app.include_router(main_router)
 
 
-@app.get("/healthz")
+@app.get("/healthz", tags=["Sistema"])
 async def healthz():
     return {"status": "ok"}
 
 
-@app.get("/")
+@app.get("/", tags=["Sistema"])
 async def root(request: Request):
     db = SessionLocal()
     try:

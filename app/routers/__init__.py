@@ -14,13 +14,13 @@ main_router = APIRouter()
 
 # Incluir routers públicos/generales
 
-main_router.include_router(asistencia.router)
-main_router.include_router(auth.router)
-main_router.include_router(discovery.router)
-main_router.include_router(faq.router)
-main_router.include_router(inscripcion.router)
-main_router.include_router(notificaciones.router)
-main_router.include_router(perfil.router)
+main_router.include_router(asistencia.router, tags=["Asistencia"])
+main_router.include_router(auth.router, tags=["Autenticación"])
+main_router.include_router(discovery.router, tags=["Actividades"])
+main_router.include_router(faq.router, tags=["FAQ"])
+main_router.include_router(inscripcion.router, tags=["Inscripción"])
+main_router.include_router(notificaciones.router, tags=["Notificaciones"])
+main_router.include_router(perfil.router, tags=["Perfil"])
 
 
 # Incluir el router de administración (ya trae su /admin, tags y dependencias)
