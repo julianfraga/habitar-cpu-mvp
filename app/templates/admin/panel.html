@@ -1,9 +1,59 @@
 {% extends "base.html" %}
 {% block title %}Panel de actividades{% endblock %}
 {% block content %}
-<div class="flex items-center justify-between mb-4">
-  <h1 class="type-heading weight-bold">Panel de actividades</h1>
-  <a href="{{ url_for('nueva').path }}" class="surface-brand surface-brand-hover text-on-contrast radius-control px-4 py-2 type-body-small weight-medium transition-color">+ Nueva actividad</a>
+{% macro career_labels(actividad, carreras) -%}
+  {% if carreras and actividad.a.carreras_asociadas|length == carreras|length %}
+    <span class="inline-block surface-muted text-emphasis text-compact px-2 py-0.5 radius-pill weight-medium border-width border-soft">Todas las carreras</span>
+  {% elif actividad.a.carreras_asociadas %}
+    {% for carrera in actividad.a.carreras_asociadas %}
+      <span class="inline-block surface-muted text-emphasis text-compact px-2 py-0.5 radius-pill weight-medium border-width border-soft break-words">{{ carrera.tipo.nombre }} {{ carrera.nombre }}</span>
+    {% endfor %}
+  {% else %}
+    <span class="type-caption text-subtle text-italic">Sin asignación</span>
+  {% endif %}
+{%- endmacro %}
+
+{% macro activity_status(actividad) -%}
+  {% if actividad.a.estado == 'publicada' and not actividad.a.finalizada %}<span class="type-caption px-2.5 py-1 radius-pill surface-success text-success-strong weight-medium">publicada</span>
+  {% elif actividad.a.estado == 'publicada' and actividad.a.finalizada %}<span class="type-caption px-2.5 py-1 radius-pill surface-brand-soft text-link-strong weight-medium">finalizada</span>
+  {% elif actividad.a.estado == 'borrador' %}<span class="type-caption px-2.5 py-1 radius-pill surface-warning text-warning weight-medium">borrador</span>
+  {% else %}<span class="type-caption px-2.5 py-1 radius-pill surface-track text-secondary weight-medium">cancelada</span>{% endif %}
+{%- endmacro %}
+
+{% macro activity_actions(actividad, mobile=false) -%}
+  <div class="flex flex-wrap gap-x-3 gap-y-2 type-caption {{ 'justify-start' if mobile else 'justify-end' }}">
+    {% if actividad.a.estado == 'publicada' and actividad.a.finalizada %}
+      <a href="{{ url_for('admin_asistencia', actividad_id=actividad.a.id).path }}" class="text-link hover-text-underline">Asistencia</a>
+      <a href="{{ url_for('detalle', actividad_id=actividad.a.id).path }}" class="text-link hover-text-underline">Ver encuestas</a>
+      <a href="{{ url_for('nueva').include_query_params(copiar_de=actividad.a.id) }}" class="text-success hover-text-underline">Publicar otra igual</a>
+    {% else %}
+      <a
+        href="{{ url_for('preview', actividad_id=actividad.a.id).path }}"
+        data-actividad-detalle
+        data-modal-url="{{ url_for('preview', actividad_id=actividad.a.id).path }}"
+        aria-haspopup="dialog"
+        class="text-secondary hover-text-underline"
+      >Vista previa</a>
+      <a href="{{ url_for('editar', actividad_id=actividad.a.id).path }}" class="text-link hover-text-underline">Editar</a>
+      <a href="{{ url_for('admin_asistencia', actividad_id=actividad.a.id).path }}" class="text-link hover-text-underline">Asistencia</a>
+      {% if actividad.a.estado != 'publicada' %}
+        {% if actividad.a.carreras_asociadas %}
+          <form method="post" action="{{ url_for('publicar', actividad_id=actividad.a.id).path }}"><button class="text-success hover-text-underline">Publicar</button></form>
+        {% else %}
+          <span class="inline-flex" data-tooltip="No se puede publicar una actividad sin carreras asociadas.">
+            <button type="button" disabled class="text-subtle cursor-disabled">Publicar</button>
+          </span>
+        {% endif %}
+      {% else %}
+        <form method="post" action="{{ url_for('cancelar', actividad_id=actividad.a.id).path }}" data-confirm="¿Cancelar esta actividad?"><button class="text-danger hover-text-underline">Cancelar</button></form>
+      {% endif %}
+    {% endif %}
+  </div>
+{%- endmacro %}
+
+<div class="flex flex-col gap-3 mb-4 sm:flex-row sm:items-center sm:justify-between">
+  <h1 class="type-heading weight-bold min-w-0">Panel de actividades</h1>
+  <a href="{{ url_for('nueva').path }}" class="self-start surface-brand surface-brand-hover text-on-contrast radius-control px-4 py-2 type-body-small weight-medium transition-color sm:self-auto">+ Nueva actividad</a>
 </div>
 
 <!-- Tarjetas de resumen -->
@@ -21,8 +71,8 @@
     <input type="hidden" name="direction" value="{{ direction }}">
     <label class="type-caption weight-semibold text-muted uppercase tracking-wider">Filtrar por Carreras:</label>
     
-    <div class="flex flex-wrap items-center gap-3">
-      <select id="carrera-select" data-all-careers-value="{{ TODAS_LAS_CARRERAS_STRING }}" class="border-width border-soft radius-control type-body-small px-3 py-2 surface-page focus:surface-card focus-no-outline focus:focus-ring-width focus-ring-brand transition-layout min-width-medium">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <select id="carrera-select" data-all-careers-value="{{ TODAS_LAS_CARRERAS_STRING }}" class="w-full min-w-0 border-width border-soft radius-control type-body-small px-3 py-2 surface-page focus:surface-card focus-no-outline focus:focus-ring-width focus-ring-brand transition-layout sm:w-auto">
         <option value="">-- Seleccionar carrera para filtrar --</option>
         <option value="{{ TODAS_LAS_CARRERAS_STRING }}">-- TODAS LAS CARRERAS --</option>
         {% for carrera in lista_carreras %}
@@ -58,8 +108,66 @@
   </form>
 </div>
 
+<nav aria-label="Ordenar actividades" class="flex flex-col gap-2 mb-4 type-body-small md:hidden">
+  <span class="text-muted weight-medium">Ordenar por:</span>
+  <div class="flex flex-wrap gap-2">
+    {% for key, label in [('nombre', 'Actividad'), ('fecha', 'Fecha'), ('estado', 'Estado'), ('cupo', 'Cupo')] %}
+      <a href="{{ sort_links[key] }}"
+         aria-label="Ordenar por {{ label }}{% if sort == key %}, {{ 'ascendente' if direction == 'asc' else 'descendente' }}{% endif %}"
+         aria-pressed="{{ 'true' if sort == key else 'false' }}"
+         class="inline-flex items-center gap-1 radius-control border-width px-3 py-2 {{ 'border-brand-soft surface-brand-faint text-link-strong weight-semibold' if sort == key else 'border-soft surface-card text-secondary surface-page-hover' }}">
+        {{ label }} <span>{{ '▲' if sort == key and direction == 'asc' else '▼' if sort == key else '△' }}</span>
+      </a>
+    {% endfor %}
+  </div>
+</nav>
+
+<section aria-label="Actividades" class="grid gap-3 mb-4 md:hidden">
+  {% for r in rows %}
+    <article class="surface-card radius-card elevation-card p-4 min-w-0">
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <h2 class="type-subheading weight-semibold break-words">{{ r.a.titulo }}</h2>
+          <p class="type-caption text-subtle">{{ r.a.tipo }}</p>
+        </div>
+        {{ activity_status(r) }}
+      </div>
+
+      <dl class="mt-4 grid gap-3 type-body-small">
+        <div class="min-w-0">
+          <dt class="type-caption text-subtle weight-semibold">Carreras asociadas</dt>
+          <dd class="mt-1 flex flex-wrap gap-1 min-w-0">{{ career_labels(r, lista_carreras) }}</dd>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="min-w-0">
+            <dt class="type-caption text-subtle weight-semibold">Fecha</dt>
+            <dd class="mt-1 text-muted">{{ r.a.fecha_inicio|fmt_dt }}</dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="type-caption text-subtle weight-semibold">Cupo</dt>
+            <dd class="mt-1 text-muted">{{ r.cupo.taken }}/{{ r.a.cupo_max }}</dd>
+          </div>
+        </div>
+      </dl>
+
+      <div class="mt-4 border-top border-soft pt-3">
+        <p class="type-caption text-subtle weight-semibold mb-2">Acciones</p>
+        {{ activity_actions(r, true) }}
+      </div>
+    </article>
+  {% else %}
+    <p class="surface-card radius-card elevation-card px-4 py-8 text-align-center text-muted">
+      {% if carrera_id_seleccionada %}
+        No hay actividades registradas para la carrera seleccionada.
+      {% else %}
+        No hay actividades. Creá la primera.
+      {% endif %}
+    </p>
+  {% endfor %}
+</section>
+
 <!-- Tabla de Actividades -->
-<div class="surface-card radius-card elevation-card overflow-x-auto">
+<div class="hidden surface-card radius-card elevation-card overflow-x-auto md:block">
   <table class="w-full type-body-small min-width-extra-wide">
     <thead class="surface-muted text-muted text-align-left">
       <tr>
@@ -95,60 +203,12 @@
           <span class="block type-caption text-subtle weight-regular">{{ r.a.tipo }}</span>
         </td>
         <td class="px-4 py-3 max-width-compact">
-          <div class="flex flex-wrap gap-1">
-            {% if lista_carreras and r.a.carreras_asociadas|length == lista_carreras|length %}
-              <span class="inline-block surface-muted text-emphasis text-compact px-2 py-0.5 radius-pill weight-medium border-width border-soft">
-                Todas las carreras
-              </span>
-            {% elif r.a.carreras_asociadas %}
-              {% for carrera in r.a.carreras_asociadas %}
-              <span class="inline-block surface-muted text-emphasis text-compact px-2 py-0.5 radius-pill weight-medium border-width border-soft">
-                {{ carrera.tipo.nombre }} {{ carrera.nombre }}
-              </span>
-              {% endfor %}
-            {% else %}
-              <span class="type-caption text-subtle text-italic">Sin asignación</span>
-            {% endif %}
-          </div>
+          <div class="flex flex-wrap gap-1">{{ career_labels(r, lista_carreras) }}</div>
         </td>
         <td class="text-muted text-no-wrap">{{ r.a.fecha_inicio|fmt_dt }}</td>
-        <td>
-          {% if r.a.estado=='publicada' and not r.a.finalizada %}<span class="type-caption px-2.5 py-1 radius-pill surface-success text-success-strong weight-medium">publicada</span>
-          {% elif r.a.estado=='publicada' and r.a.finalizada %}<span class="type-caption px-2.5 py-1 radius-pill surface-brand-soft text-link-strong weight-medium">finalizada</span>
-          {% elif r.a.estado=='borrador' %}<span class="type-caption px-2.5 py-1 radius-pill surface-warning text-warning weight-medium">borrador</span>
-          {% else %}<span class="type-caption px-2.5 py-1 radius-pill surface-track text-secondary weight-medium">cancelada</span>{% endif %}
-        </td>
+        <td>{{ activity_status(r) }}</td>
         <td class="text-muted text-no-wrap">{{ r.cupo.taken }}/{{ r.a.cupo_max }}</td>
-        <td class="px-4 py-3">
-          <div class="flex gap-2 justify-end flex-wrap type-caption">
-            {% if r.a.estado == 'publicada' and r.a.finalizada %}
-              <a href="{{ url_for('admin_asistencia', actividad_id=r.a.id).path }}" class="text-link hover-text-underline">Asistencia</a>
-              <a href="{{ url_for('detalle', actividad_id=r.a.id).path }}" class="text-link hover-text-underline">Ver encuestas</a>
-              <a href="{{ url_for('nueva').include_query_params(copiar_de=r.a.id) }}" class="text-success hover-text-underline">Publicar otra igual</a>
-            {% else %}
-              <a
-                href="{{ url_for('preview', actividad_id=r.a.id).path }}"
-                data-actividad-detalle
-                data-modal-url="{{ url_for('preview', actividad_id=r.a.id).path }}"
-                aria-haspopup="dialog"
-                class="text-secondary hover-text-underline"
-              >Vista previa</a>
-              <a href="{{ url_for('editar', actividad_id=r.a.id).path }}" class="text-link hover-text-underline">Editar</a>
-              <a href="{{ url_for('admin_asistencia', actividad_id=r.a.id).path }}" class="text-link hover-text-underline">Asistencia</a>
-              {% if r.a.estado != 'publicada' %}
-                {% if r.a.carreras_asociadas %}
-                  <form method="post" action="{{ url_for('publicar', actividad_id=r.a.id).path }}"><button class="text-success hover-text-underline">Publicar</button></form>
-                {% else %}
-                  <span class="inline-flex" data-tooltip="No se puede publicar una actividad sin carreras asociadas.">
-                    <button type="button" disabled class="text-subtle cursor-disabled">Publicar</button>
-                  </span>
-                {% endif %}
-              {% else %}
-                <form method="post" action="{{ url_for('cancelar', actividad_id=r.a.id).path }}" data-confirm="¿Cancelar esta actividad?"><button class="text-danger hover-text-underline">Cancelar</button></form>
-              {% endif %}
-            {% endif %}
-          </div>
-        </td>
+        <td class="px-4 py-3">{{ activity_actions(r) }}</td>
       </tr>
     {% else %}
       <tr>
